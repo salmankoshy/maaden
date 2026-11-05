@@ -69,6 +69,31 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 """
 
 
+def funding_section(c):
+    f, s = c["funding_gap"], c["stochastic"]
+    scen = {"flat": "FY25 EBITDA flat", "minus10": "x0.9", "minus20": "x0.8"}
+    rows = "\n".join(f"| {scen[r['scenario']]} | {r['capex']:,.0f} | {r['first_gap_year']} | {r['leverage_2030']:.2f}x |"
+                     for r in f["breakeven"])
+    p = {r["capex"]: r["funding_gap"] for r in s["capex_grid"]}
+    grid = sorted(p)
+    picks = [grid[0], s["breach_curve"]["capex"], grid[-1]]
+    prows = "\n".join(f"| {k:,.0f} | {ci(p[k])} |" for k in picks)
+    return f"""### Funding gap (cash + time deposits + undrawn facilities)
+
+Funding is capped at today's stock of {f['cap']:,.2f} (SAR m). A funding gap is flagged when the cumulative deficit since 31-Dec-25 exceeds it. The cap is a stock, not an annual allowance, because a facility drawn this year is not available next year. No new facilities are assumed, all cash counts as usable, and maturities are still assumed refinanced. The debt path itself is unchanged; this is a flag.
+
+| EBITDA scenario | Funding-gap breakeven capex (SAR m a year) | First gap year | Leverage at end-2030 |
+|---|---|---|---|
+{rows}
+
+| Capex (SAR m a year) | P(funding gap by 2030), 95% CI, stochastic paths |
+|---|---|
+{prows}
+
+Full grid: [results/tables/credit_mc_capex_grid.csv](results/tables/credit_mc_capex_grid.csv). The same model caveats apply as in the stochastic layer below.
+"""
+
+
 def ci(d):
     return f"{100 * d['p']:.1f}% [{100 * d['lo']:.1f}, {100 * d['hi']:.1f}]"
 
@@ -116,6 +141,7 @@ def main():
 Credit model for Ma'aden. Course project, INDENG 174. Plan: [maaden-build-plan.md](maaden-build-plan.md).
 
 {credit_section(c)}
+{funding_section(c)}
 {stochastic_section(c)}
 ## Price-module prototype (v0.1)
 

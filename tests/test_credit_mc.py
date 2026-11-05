@@ -82,3 +82,16 @@ def test_capex_grid_and_guidance_on_grid(setup):
     assert model["capex_grid"][0] == 10000 and model["capex_grid"][-1] == 22000
     assert inp["capex_guidance"] in model["capex_grid"]
     assert model["seed"] == 42 and model["n_paths"] == 10000
+
+
+def test_funding_gap_probability_non_decreasing_in_capex(setup):
+    inp, model, _, E = setup
+    p = [r["funding_gap"]["p"] for r in credit_mc.capex_table(E, inp, model)]
+    assert (np.diff(p) >= 0).all()
+
+
+def test_funding_gap_flag_matches_path_rule(setup):
+    inp, model, _, E = setup
+    D = credit.waterfall(E, inp["capex_guidance"], inp)["D"]
+    want = ((D[:, 1:] - D[:, [0]]) > credit.metrics(inp)["liquidity"]).any(axis=1)
+    np.testing.assert_array_equal(credit.funding_gap(D, inp)["gap"], want)

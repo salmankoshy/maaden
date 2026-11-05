@@ -51,6 +51,24 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 - FY25 balance sheet; H1-26 is pending.
 - Covenants are undisclosed. 3.0x is the top of management's target range, a management ceiling and not a covenant.
 
+### Funding gap (cash + time deposits + undrawn facilities)
+
+Funding is capped at today's stock of 25,252.97 (SAR m). A funding gap is flagged when the cumulative deficit since 31-Dec-25 exceeds it. The cap is a stock, not an annual allowance, because a facility drawn this year is not available next year. No new facilities are assumed, all cash counts as usable, and maturities are still assumed refinanced. The debt path itself is unchanged; this is a flag.
+
+| EBITDA scenario | Funding-gap breakeven capex (SAR m a year) | First gap year | Leverage at end-2030 |
+|---|---|---|---|
+| FY25 EBITDA flat | 16,822 | 2030 | 2.90x |
+| x0.9 | 15,448 | 2030 | 3.22x |
+| x0.8 | 14,074 | 2030 | 3.63x |
+
+| Capex (SAR m a year) | P(funding gap by 2030), 95% CI, stochastic paths |
+|---|---|
+| 10,000 | 11.2% [10.6, 11.8] |
+| 15,500 | 46.5% [46.2, 46.9] |
+| 22,000 | 83.1% [82.5, 83.8] |
+
+Full grid: [results/tables/credit_mc_capex_grid.csv](results/tables/credit_mc_capex_grid.csv). The same model caveats apply as in the stochastic layer below.
+
 ### Stochastic layer (Tier 2)
 
 The same waterfall, run on 10,000 antithetic paths (seed 42) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: aluminum 0.159, dap 0.235, gold 0.123. Each commodity moves its segment's EBITDA on FY25 production with costs fixed.

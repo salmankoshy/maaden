@@ -101,10 +101,10 @@ def breach_row(L, x, z):
 def capex_table(E, inp, model):
     rows = []
     for capex in model["capex_grid"]:
-        L = leverage_paths(E, capex, inp)
-        row = {"capex": float(capex)}
+        w = credit.waterfall(E, capex, inp)
+        row = {"capex": float(capex), "funding_gap": pair_ci(credit.funding_gap(w["D"], inp)["gap"], model["z"])}
         for k, x in inp["thresholds"].items():
-            row[k] = breach_row(L, x, model["z"])
+            row[k] = breach_row(w["L"], x, model["z"])
         rows.append(row)
     return rows
 
@@ -140,6 +140,9 @@ def results(inp, breakevens, a=None, model=None):
         "share_paths_ebitda_nonpositive": float((E <= 0).any(axis=1).mean()),
         "capex_grid": capex_table(E, inp, model),
         "headline": headline(E, inp, model, breakevens),
+        "funding_gap_at_guidance": pair_ci(
+            credit.funding_gap(credit.waterfall(E, inp["capex_guidance"], inp)["D"], inp)["gap"], model["z"]),
+        "funding_gap_at_zero_capex": pair_ci(credit.funding_gap(credit.waterfall(E, 0.0, inp)["D"], inp)["gap"], model["z"]),
         "breach_curve": {"label": "capex held at 2026 guidance (assumption)", "capex": inp["capex_guidance"],
                          "rows": breach_curve(E, inp, model)},
     }

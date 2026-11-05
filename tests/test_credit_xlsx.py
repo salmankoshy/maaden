@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from openpyxl import load_workbook
 
-from src import credit, credit_xlsx
+from src import credit, credit_mc, credit_xlsx
 
 REF = re.compile(r"(?:(\w+)!)?\$?\b([A-Z]{1,2})\$?(\d+)\b(?::\$?([A-Z]{1,2})\$?(\d+))?")
 
@@ -36,7 +36,10 @@ class Evaluator:
 def built(tmp_path_factory):
     inp = credit.load_inputs()
     path = tmp_path_factory.mktemp("x") / "m.xlsx"
-    credit_xlsx.build(path, inp, credit.breakeven_table(inp))
+    model = credit_mc.load_model()
+    _, E = credit_mc.make_paths(inp, model, n_paths=200)
+    credit_xlsx.build(path, inp, credit.breakeven_table(inp), credit.funding_gap_table(inp),
+                      credit_mc.capex_table(E, inp, model))
     return inp, load_workbook(path)
 
 
@@ -93,3 +96,16 @@ def test_only_known_functions(built):
             for c in row:
                 if isinstance(c.value, str) and c.value.startswith("="):
                     assert set(re.findall(r"([A-Z]+)\(", c.value)) <= {"MAX", "SUM", "IF"}, c.coordinate
+
+
+@pytest.mark.parametrize("capex", [None, 21000.0])
+def test_funding_sheet_formulas_match_python(built, capex):
+    inp, wb = built
+    c = inp["capex_guidance"] if capex is None else capex
+    wb["Waterfall"][credit_xlsx.CAPEX_CELL].value = c
+    ev = Evaluator(wb)
+    gap = credit.funding_gap(credit.waterfall(inp["ebitda"], c, inp)["D"], inp)
+    got = [ev.get("Funding gap", col, 4) for col in "BCDEF"]
+    np.testing.assert_allclose(got, gap["cumulative_deficit"], atol=0.01)
+    assert [ev.get("Funding gap", col, 7) == "GAP" for col in "BCDEF"] == gap["by_year"].tolist()
+    wb["Waterfall"][credit_xlsx.CAPEX_CELL].value = inp["capex_guidance"]

@@ -168,12 +168,49 @@ def _maturities_sheet(wb, x):
     _widths(ws, [10, 14, 18])
 
 
-def build(path, inp, table):
+def _funding_sheet(wb, inp, funding, mc_rows):
+    ws = wb.create_sheet("Funding gap")
+    _cell(ws, "A1", "Cumulative deficit against the funding stock. Live on the Waterfall sheet's yellow capex cell (SAR m).",
+          bold=True)
+    _header(ws, 3, ["SAR m"] + [str(y) for y in inp["years"]])
+    _cell(ws, "A4", "Cumulative deficit")
+    _cell(ws, "A5", "Funding stock (cash + TD + undrawn)")
+    _cell(ws, "A6", "Headroom")
+    _cell(ws, "A7", "Flag")
+    debt_row = 7 + WF_ROWS.index("Gross debt")
+    for j in range(2, 2 + len(inp["years"])):
+        c, wf = get_column_letter(j), get_column_letter(j + 1)
+        _cell(ws, f"{c}4", f"=Waterfall!{wf}{debt_row}-Waterfall!$B${debt_row}", color=GREEN, fmt=NUM)
+        _cell(ws, f"{c}5", "=Metrics!$B$11", color=GREEN, fmt=NUM)
+        _cell(ws, f"{c}6", f"={c}5-{c}4", fmt=NUM)
+        _cell(ws, f"{c}7", f'=IF({c}4>{c}5,"GAP","OK")')
+    _cell(ws, "A9", "Funding-gap breakeven: values from Python (src/credit.py bisection), not live. SAR m per year.", bold=True)
+    _header(ws, 10, ["Scenario", "EBITDA multiplier", "Breakeven capex", "First gap year", "Leverage 2030 (x)"])
+    for i, r in enumerate(funding, 11):
+        _cell(ws, f"A{i}", r["scenario"])
+        _cell(ws, f"B{i}", r["multiplier"], fmt="0.0")
+        _cell(ws, f"C{i}", r["capex"], fmt="#,##0")
+        _cell(ws, f"D{i}", r["first_gap_year"])
+        _cell(ws, f"E{i}", r["leverage_2030"], fmt=TIMES)
+    start = 12 + len(funding)
+    _cell(ws, f"A{start}", "P(funding gap by 2030): values from Python (src/credit_mc.py), not live. 95% CI on antithetic pair means.",
+          bold=True)
+    _header(ws, start + 1, ["Capex (SAR m)", "P", "CI low", "CI high"])
+    for i, r in enumerate(mc_rows, start + 2):
+        g = r["funding_gap"]
+        _cell(ws, f"A{i}", r["capex"], fmt="#,##0")
+        for col, k in zip("BCD", ("p", "lo", "hi")):
+            _cell(ws, f"{col}{i}", g[k], fmt=PCT)
+    _widths(ws, [34, 17, 15, 14, 16, 14])
+
+
+def build(path, inp, table, funding, mc_rows):
     wb = Workbook()
     x = _inputs_sheet(wb, Assumptions())
     _metrics_sheet(wb, x)
     _waterfall_sheet(wb, x, inp)
     _breakeven_sheet(wb, table)
     _maturities_sheet(wb, x)
+    _funding_sheet(wb, inp, funding, mc_rows)
     wb.calculation.fullCalcOnLoad = True
     wb.save(path)

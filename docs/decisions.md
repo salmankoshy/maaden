@@ -122,3 +122,7 @@ Formulas not machine-verified: LibreOffice is not installed on the build machine
 - CI: p_hat +/- 1.96 s / sqrt(n/2), s the std of antithetic pair means, clipped to [0, 1]. 1.96 is in `credit_mc_ci_z`.
 - Common random numbers: one Z array for all capex levels. With leverage increasing in capex on each path, the breach probability is monotone by construction.
 - 'Breakeven' in the headline table means the flat-EBITDA Tier 1 breakeven for that threshold.
+
+## 24. Funding-gap test
+
+The funding cap is applied to the cumulative deficit (the rise in gross debt since 31-Dec-25), not to each year separately: liquidity is a stock, and a facility drawn in one year is gone the next. Applied year by year, the same cap would almost never bind. No new facilities are added, so this asks what happens on today's committed funding. All cash counts as usable because the minimum-cash row is a PLACEHOLDER and is not read, which makes the test lenient. Refinancing is still assumed, so a maturity does not use up the cap. The flag does not change the debt path, so Tier 1 and Tier 2 numbers are unchanged.

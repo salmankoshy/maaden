@@ -112,3 +112,25 @@ def test_results_file_matches_code():
     assert len(r["breakeven"]) == 6
     assert len(r["maturities"]) == 6
     assert len(r["git_hash"]) == 40
+
+
+@pytest.mark.parametrize("mult", ["flat", "minus10", "minus20"])
+def test_no_funding_gap_at_zero_capex(inp, mult):
+    w = credit.waterfall(inp["multipliers"][mult] * inp["ebitda"], 0.0, inp)
+    assert not credit.funding_gap(w["D"], inp)["gap"]
+
+
+def test_funding_gap_breakeven_definition(inp):
+    for r in credit.funding_gap_table(inp):
+        E = r["multiplier"] * inp["ebitda"]
+        tol = inp["search"][2]
+        assert credit.funding_gap(credit.waterfall(E, r["capex"], inp)["D"], inp)["gap"]
+        assert not credit.funding_gap(credit.waterfall(E, r["capex"] - 2 * tol, inp)["D"], inp)["gap"]
+        assert r["first_gap_year"] in inp["years"]
+
+
+def test_funding_gap_flag_does_not_change_debt_path(inp):
+    w = credit.waterfall(inp["ebitda"], 50000.0, inp)
+    before = w["D"].copy()
+    assert credit.funding_gap(w["D"], inp)["gap"]
+    np.testing.assert_array_equal(before, w["D"])

@@ -43,6 +43,7 @@ def build():
         "maturities": credit.maturity_table(inp),
         "breakeven": table,
         "waterfall_at_guidance": waterfall_table(inp, inp["capex_guidance"]),
+        "funding_gap": {"cap": credit.metrics(inp)["liquidity"], "breakeven": credit.funding_gap_table(inp)},
         "stochastic": credit_mc.results(inp, table),
     }
 
@@ -66,6 +67,7 @@ def write_outputs(out):
     write_csv(out["breakeven"], "credit_breakeven.csv")
     write_csv(out["maturities"], "credit_maturities.csv")
     write_csv(out["waterfall_at_guidance"], "credit_waterfall_guidance.csv")
+    write_csv(out["funding_gap"]["breakeven"], "credit_funding_gap_breakeven.csv")
     mc = out["stochastic"]
     write_csv([flat_mc(r) for r in mc["capex_grid"]], "credit_mc_capex_grid.csv")
     write_csv([{k: v for k, v in r.items() if k != "n"} for r in mc["breach_curve"]["rows"]], "credit_mc_breach_curve.csv")
@@ -91,7 +93,8 @@ def breakeven_chart(inp, table):
 def main():
     out = build()
     write_outputs(out)
-    credit_xlsx.build(RES / "maaden_credit_model.xlsx", credit.load_inputs(), out["breakeven"])
+    credit_xlsx.build(RES / "maaden_credit_model.xlsx", credit.load_inputs(), out["breakeven"],
+                      out["funding_gap"]["breakeven"], out["stochastic"]["capex_grid"])
     inp = credit.load_inputs()
     breakeven_chart(inp, out["breakeven"])
     mc = out["stochastic"]

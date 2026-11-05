@@ -95,6 +95,27 @@ def waterfall(ebitda, capex, inp, rate=None):
     return {"E": E, "D": D, "interest": interest, "tax": tax, "fcf": fcf, "L": leverage(D[..., 1:] - liquid, E)}
 
 
+def funding_gap(D, inp):
+    """Cumulative deficit since 31-Dec-25 against the fixed funding stock (cash + time deposits + undrawn).
+    Maturities are refinanced, so the deficit is the rise in gross debt. Flag only: the debt path is unchanged."""
+    cum = D[..., 1:] - D[..., [0]]
+    cap = metrics(inp)["liquidity"]
+    return {"cumulative_deficit": cum, "cap": cap, "by_year": cum > cap, "gap": (cum > cap).any(axis=-1)}
+
+
+def funding_gap_breakeven(inp, multiplier):
+    """Capex at which the cumulative deficit first exceeds the funding stock, flat EBITDA at multiplier."""
+    E = multiplier * inp["ebitda"]
+    capex = bisect_capex(lambda c: bool(funding_gap(waterfall(E, c, inp)["D"], inp)["gap"]), inp["search"])
+    w = waterfall(E, capex, inp)
+    return {"capex": capex, "first_gap_year": inp["years"][int(np.argmax(funding_gap(w["D"], inp)["by_year"]))],
+            "leverage_2030": float(w["L"][-1])}
+
+
+def funding_gap_table(inp):
+    return [{"scenario": k, "multiplier": m, **funding_gap_breakeven(inp, m)} for k, m in inp["multipliers"].items()]
+
+
 def bisect_capex(crossed, search):
     """Smallest capex (within tol) where crossed(capex) is true; assumes crossed is monotone in capex."""
     lo, hi, tol = search
