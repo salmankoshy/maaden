@@ -44,6 +44,7 @@ ANALYST_PARAMS = [
     ("credit_oa_second_seed", "43", "", "", "Independent stream for the CRN comparison"),
     ("credit_oa_replication_n", "1000,2000,5000,10000,20000,50000", "paths", "", "Replication curve sample sizes"),
     ("credit_reg_cap_x", "20", "x", "", "Cap on L_2030 in the second regression fit; infinite L set to the cap"),
+    ("credit_mc_ebitda_percentiles", "5,50,95", "", "", "Percentiles of simulated group EBITDA reported per year"),
 ]
 
 

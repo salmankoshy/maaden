@@ -38,7 +38,7 @@ def load_model(a=None, price_df=None):
             "sens": np.array(sens), "seg_ebitda": np.array(seg),
             "corporate": a.sar_m("corporate_ebitda", credit.FY),
             "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
-            "z": a.num("credit_mc_ci_z"),
+            "z": a.num("credit_mc_ci_z"), "ebitda_pct": [float(q) for q in a.list("credit_mc_ebitda_percentiles")],
             "capex_grid": _grid(a, "credit_mc_capex_low", "credit_mc_capex_high", "credit_mc_capex_step"),
             "curve_x": _grid(a, "credit_mc_curve_x_low", "credit_mc_curve_x_high", "credit_mc_curve_x_step")}
 
@@ -128,7 +128,7 @@ def headline(E, inp, model, breakevens):
 def results(inp, breakevens, a=None, model=None):
     model = model or load_model(a)
     _, E = make_paths(inp, model)
-    pct = np.percentile(E, [5, 50, 95], axis=0)
+    pct = np.percentile(E, model["ebitda_pct"], axis=0)
     return {
         "n_paths": model["n_paths"], "seed": model["seed"], "commodities": COMMODITIES,
         "sigma_annual": dict(zip(COMMODITIES, model["sigma"])), "correlation": model["corr"].tolist(),
@@ -136,7 +136,7 @@ def results(inp, breakevens, a=None, model=None):
         "sensitivity_sar_m_per_usd": dict(zip(COMMODITIES, model["sens"])),
         "one_year_ebitda_sd_first_order": dict(zip(COMMODITIES, model["sens"] * model["p0"] * model["sigma"])),
         "corporate_gap": model["corporate"],
-        "ebitda_percentiles": {"p5": pct[0].tolist(), "p50": pct[1].tolist(), "p95": pct[2].tolist()},
+        "ebitda_percentiles": {f"p{q:g}": v.tolist() for q, v in zip(model["ebitda_pct"], pct)},
         "share_paths_ebitda_nonpositive": float((E <= 0).any(axis=1).mean()),
         "capex_grid": capex_table(E, inp, model),
         "headline": headline(E, inp, model, breakevens),
