@@ -120,7 +120,81 @@
     ],
     "cap": 25252.97
   },
-  "git_hash": "0142ac10c0a1edb327001f0c6dfa7bdf6564c05f",
+  "git_hash": "c704c5c4894db4e0a67e96fe3157456a7ef0060f",
+  "input_diagnostics": {
+    "aluminum": {
+      "excess_kurtosis": 0.19977436928929926,
+      "ks_p_value_params_estimated_unadjusted": 0.6266690169146711,
+      "ks_stat": 0.05211799631408509,
+      "lag1_autocorr_returns": 0.21864322217702323,
+      "lilliefors_p_value": 0.2150653877412592,
+      "lilliefors_stat": 0.05211799631408509,
+      "n_returns": 201,
+      "ou": {
+        "adf_p_value": 0.4512350678367347,
+        "adf_stat": -1.661144213176735,
+        "half_life_months": 38.02646281651549,
+        "half_life_months_bias_corrected": "inf",
+        "n": 201,
+        "phi": 0.9819371040893862,
+        "phi_bias_corrected": 1.0015680061404715,
+        "phi_se": 0.016249527711849527,
+        "small_sample_bias": -0.019630902051085364
+      },
+      "sigma_from_12m_overlapping": 0.19283311451874227,
+      "sigma_monthly_x_sqrt12": 0.15900919447249057,
+      "skew": -0.2298834775996538,
+      "variance_ratio_12m": 1.4706819306475727
+    },
+    "dap": {
+      "excess_kurtosis": 4.945750864329395,
+      "ks_p_value_params_estimated_unadjusted": 0.03106072338463961,
+      "ks_stat": 0.10090091852593663,
+      "lag1_autocorr_returns": 0.24749429562364075,
+      "lilliefors_p_value": 0.0009999999999998899,
+      "lilliefors_stat": 0.10090091852593663,
+      "n_returns": 201,
+      "ou": {
+        "adf_p_value": 0.40463318369005846,
+        "adf_stat": -1.7518141111466992,
+        "half_life_months": 39.35027452932341,
+        "half_life_months_bias_corrected": "inf",
+        "n": 201,
+        "phi": 0.9825394345427675,
+        "phi_bias_corrected": 1.0021793266006198,
+        "phi_se": 0.01574181843420147,
+        "small_sample_bias": -0.01963989205785225
+      },
+      "sigma_from_12m_overlapping": 0.272197445945432,
+      "sigma_monthly_x_sqrt12": 0.23513206560889993,
+      "skew": 0.27272981349638464,
+      "variance_ratio_12m": 1.3401221132739296
+    },
+    "gold": {
+      "excess_kurtosis": -0.043360600021292495,
+      "ks_p_value_params_estimated_unadjusted": 0.7998792377135503,
+      "ks_stat": 0.04469105206323842,
+      "lag1_autocorr_returns": 0.2938162214311029,
+      "lilliefors_p_value": 0.4369805573457656,
+      "lilliefors_stat": 0.04469105206323842,
+      "n_returns": 201,
+      "ou": {
+        "adf_p_value": 0.9736230520222311,
+        "adf_stat": 0.22488064828644258,
+        "half_life_months": "inf",
+        "half_life_months_bias_corrected": "inf",
+        "n": 201,
+        "phi": 1.0077632490485129,
+        "phi_bias_corrected": 1.0277796159497345,
+        "phi_se": 0.007063479389114405,
+        "small_sample_bias": -0.020016366901221584
+      },
+      "sigma_from_12m_overlapping": 0.16771916727134092,
+      "sigma_monthly_x_sqrt12": 0.12343216876835132,
+      "skew": 0.24567706607672163,
+      "variance_ratio_12m": 1.8463272318307165
+    }
+  },
   "maturities": [
     {
       "principal": 2807.08,
@@ -167,6 +241,155 @@
     "net_debt": 21626.449999999997,
     "net_debt_incl_leases": 23041.299999999996,
     "rate_shock_cost": 268.6519
+  },
+  "output_analysis": {
+    "pilot": {
+      "abs_error": 0.005,
+      "n0": 100,
+      "p_pilot": 0.57,
+      "rel_error": 0.1,
+      "required_paths_antithetic": {
+        "absolute": 12576,
+        "relative": 98
+      },
+      "required_paths_iid": {
+        "absolute": 38044,
+        "relative": 293
+      },
+      "s2_iid": 0.24757575757575756,
+      "s2_pair_mean": 0.04091836734693878,
+      "z": 1.96
+    },
+    "replication_curve": [
+      {
+        "half_width": 0.015414587370656901,
+        "n": 1000,
+        "p": 0.556,
+        "se": 0.007864585393192297
+      },
+      {
+        "half_width": 0.011311816706311909,
+        "n": 2000,
+        "p": 0.565,
+        "se": 0.00577133505424077
+      },
+      {
+        "half_width": 0.007234245356797966,
+        "n": 5000,
+        "p": 0.566,
+        "se": 0.003690941508570391
+      },
+      {
+        "half_width": 0.005114084197061574,
+        "n": 10000,
+        "p": 0.5657,
+        "se": 0.0026092266311538645
+      },
+      {
+        "half_width": 0.0035756808200582855,
+        "n": 20000,
+        "p": 0.5642,
+        "se": 0.0018243269490093295
+      },
+      {
+        "half_width": 0.002244959376227204,
+        "n": 50000,
+        "p": 0.56468,
+        "se": 0.0011453874368506142
+      }
+    ],
+    "target": "P(max L > 3.0) at capex = 2026 guidance",
+    "variance_reduction_report": {
+      "antithetic": {
+        "capex": 15500.0,
+        "p_antithetic": 0.5657,
+        "p_plain": 0.5661,
+        "se_antithetic": 0.0026092266311538645,
+        "se_plain": 0.004956115313428451,
+        "variance_reduction_factor": 3.60793911415543
+      },
+      "crn": {
+        "capex_a": 15500.0,
+        "capex_b": 17000.0,
+        "ci_crn": [
+          0.049714836003813004,
+          0.058485163996187
+        ],
+        "difference_p": 0.0541,
+        "difference_p_independent": 0.049000000000000044,
+        "se_crn_paired": 0.0022373285694831605,
+        "se_independent": 0.003996082798885317,
+        "variance_reduction_factor": 3.1901376283359553
+      },
+      "n": 10000,
+      "threshold": 3.0
+    }
+  },
+  "regression_sensitivity": {
+    "cap_x": 20.0,
+    "capex": 15500.0,
+    "capped": {
+      "coefficients": [
+        {
+          "b": 5.383615179415516,
+          "hi": 5.454967205765831,
+          "lo": 5.312263153065201,
+          "term": "intercept"
+        },
+        {
+          "b": -2.1688037491031147,
+          "hi": -2.121734525619447,
+          "lo": -2.2158729725867823,
+          "term": "aluminum"
+        },
+        {
+          "b": -4.418431462495362,
+          "hi": -4.362085123583633,
+          "lo": -4.474777801407091,
+          "term": "dap"
+        },
+        {
+          "b": -1.1115455607028324,
+          "hi": -1.066867589190029,
+          "lo": -1.1562235322156358,
+          "term": "gold"
+        }
+      ],
+      "n": 10000,
+      "r2": 0.7661989487520355
+    },
+    "n_paths": 10000,
+    "paths_excluded_infinite_L": 208,
+    "uncapped": {
+      "coefficients": [
+        {
+          "b": 11.01878500489903,
+          "hi": 12.725097771614557,
+          "lo": 9.312472238183503,
+          "term": "intercept"
+        },
+        {
+          "b": -6.1024053682637245,
+          "hi": -4.871490168185633,
+          "lo": -7.333320568341816,
+          "term": "aluminum"
+        },
+        {
+          "b": -13.73529785954705,
+          "hi": -10.453212760729844,
+          "lo": -17.017382958364255,
+          "term": "dap"
+        },
+        {
+          "b": -3.864778745664096,
+          "hi": -2.5641595965428974,
+          "lo": -5.165397894785295,
+          "term": "gold"
+        }
+      ],
+      "n": 9792,
+      "r2": 0.04109606348806949
+    }
   },
   "stochastic": {
     "breach_curve": {

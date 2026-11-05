@@ -120,3 +120,43 @@ def credit_mc_curve(rows, label, thresholds, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(fig)
+
+
+def replication_curve(rows, target, path):
+    """SE against n on log axes, with the 1/sqrt(n) line through the first point."""
+    fig, ax = plt.subplots(figsize=(8, 4.5), facecolor=SURFACE)
+    _style(ax)
+    n = np.array([r["n"] for r in rows], dtype=float)
+    se = np.array([r["se"] for r in rows])
+    ax.plot(n, se[0] * np.sqrt(n[0] / n), color=INK_2, ls="--", lw=1.2, label="1/sqrt(n) from the first point")
+    ax.plot(n, se, "o-", color=SERIES[0], lw=2, ms=8, mec=SURFACE, mew=2, label="Antithetic pair-mean SE")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xticks(n, [f"{int(v):,}" for v in n])
+    ax.minorticks_off()
+    ax.set_yticks(se, [f"{v:.4f}" for v in se])
+    ax.set_xlabel("Paths (n)", color=INK_2)
+    ax.set_ylabel("Standard error", color=INK_2)
+    ax.set_title(f"Replication curve: {target}", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def qq_returns(returns, ks, path):
+    """Normal Q-Q of standardized monthly log returns, one panel per commodity."""
+    from scipy import stats
+    fig, axes = plt.subplots(1, len(returns), figsize=(11, 4), facecolor=SURFACE, sharex=True, sharey=True)
+    for ax, (name, r) in zip(np.atleast_1d(axes), returns.items()):
+        _style(ax)
+        z = np.sort((r - r.mean()) / r.std(ddof=1))
+        q = stats.norm.ppf((np.arange(1, len(z) + 1) - 0.5) / len(z))
+        ax.plot(q, q, color=INK_2, ls="--", lw=1.2)
+        ax.plot(q, z, "o", ms=3.5, color=SERIES[0])
+        ax.set_title(f"{name}: Lilliefors p = {ks[name]:.3f}", loc="left", color=INK, fontsize=10)
+        ax.set_xlabel("Normal quantile", color=INK_2)
+    np.atleast_1d(axes)[0].set_ylabel("Standardized monthly log return", color=INK_2)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)

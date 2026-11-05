@@ -59,7 +59,7 @@ Reasons are in `docs/decisions.md` section 23.
 
 - **Start point.** P_0 is the FY25 average per your spec, but anchor prices (Oct-26: Al 3,061, DAP 803, gold 4,105) are well above it (2,632, 685, 3,442). Starting from today's prices would lower the probabilities. The model doesn't quantify this.
 - **Aluminium Q.** FY25 production of 999 kmt exceeds primary sales of 593 kmt (FRP 309 sold separately), so the aluminium sensitivity may be high.
-- **Annual step used as an annual average.** This overstates the volatility of annual averages, and it is the largest simple correction available.
+- **Annual step used as an annual average.** Correction from Tier 3: this line originally said the step overstates volatility and is the largest simple correction. The diagnostics show the opposite for sigma: monthly x sqrt(12) is below 12-month volatility for all three commodities (`docs/decisions.md` section 25).
 - **Monthly correlation applied to annual shocks.** Not tested.
 - **`corporate_ebitda` FY25** is a derived row (segments minus group), not a reported line.
 - **Input-to-filing checks** are not repeated here; see the Tier 1 report.

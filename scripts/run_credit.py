@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_mc, credit_xlsx, plots  # noqa: E402
+from src import credit, credit_analysis, credit_mc, credit_xlsx, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import clean, git_hash  # noqa: E402
 
@@ -51,6 +51,9 @@ def build():
         "waterfall_at_guidance": waterfall_table(inp, inp["capex_guidance"]),
         "funding_gap": {"cap": credit.metrics(inp)["liquidity"], "breakeven": credit.funding_gap_table(inp)},
         "stochastic": credit_mc.results(inp, table),
+        "output_analysis": credit_analysis.results(inp, a),
+        "input_diagnostics": credit_analysis.input_diagnostics(a)[0],
+        "regression_sensitivity": credit_analysis.regression_sensitivity(inp, credit_mc.load_model(a)),
     }
 
 
@@ -78,6 +81,12 @@ def write_outputs(out):
     write_csv([flat_mc(r) for r in mc["capex_grid"]], "credit_mc_capex_grid.csv")
     write_csv([{k: v for k, v in r.items() if k != "n"} for r in mc["breach_curve"]["rows"]], "credit_mc_breach_curve.csv")
     write_csv([flat_mc(r) for r in mc["headline"]], "credit_mc_headline.csv")
+    oa = out["output_analysis"]
+    write_csv(oa["replication_curve"], "credit_replication_curve.csv")
+    reg = out["regression_sensitivity"]
+    write_csv([{"fit": k, "n": reg[k]["n"], "r2": reg[k]["r2"], **c} for k in ("uncapped", "capped")
+               for c in reg[k]["coefficients"]], "credit_regression_sensitivity.csv")
+    write_csv([flat_mc({"commodity": k, **v}) for k, v in out["input_diagnostics"].items()], "credit_input_diagnostics.csv")
     with open(RES / "credit.json", "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(clean(out), indent=2, sort_keys=True) + "\n")
 
@@ -106,6 +115,11 @@ def main():
     mc = out["stochastic"]
     plots.credit_mc_breach(mc["capex_grid"], inp["thresholds"], inp["capex_guidance"], mc["n_paths"],
                            RES / "figures" / "credit_mc_breach_vs_capex.png")
+    plots.replication_curve(out["output_analysis"]["replication_curve"], out["output_analysis"]["target"],
+                            RES / "figures" / "credit_replication_curve.png")
+    diag, returns = credit_analysis.input_diagnostics()
+    plots.qq_returns(returns, {k: v["lilliefors_p_value"] for k, v in diag.items()},
+                     RES / "figures" / "credit_returns_qq.png")
     plots.credit_mc_curve(mc["breach_curve"]["rows"], mc["breach_curve"]["label"], sorted(inp["thresholds"].values()),
                           RES / "figures" / "credit_mc_breach_curve.png")
     print(f"wrote {RES / 'credit.json'} and credit tables")

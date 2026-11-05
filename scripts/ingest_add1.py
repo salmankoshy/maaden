@@ -37,6 +37,13 @@ ANALYST_PARAMS = [
     ("credit_mc_curve_x_high", "5", "x", "", "Tier 2 breach curve end"),
     ("credit_mc_curve_x_step", "0.05", "x", "", "Tier 2 breach curve step"),
     ("credit_mc_ci_z", "1.96", "", "", "Normal quantile for 95% CI on antithetic pair means"),
+    ("credit_oa_pilot_n", "100", "paths", "", "Output analysis pilot size"),
+    ("credit_oa_abs_error", "0.005", "probability", "", "Target absolute half-width"),
+    ("credit_oa_rel_error", "0.10", "ratio", "", "Target half-width relative to p"),
+    ("credit_oa_compare_capex", "17000", "SAR m", "", "Second capex level for the CRN paired difference"),
+    ("credit_oa_second_seed", "43", "", "", "Independent stream for the CRN comparison"),
+    ("credit_oa_replication_n", "1000,2000,5000,10000,20000,50000", "paths", "", "Replication curve sample sizes"),
+    ("credit_reg_cap_x", "20", "x", "", "Cap on L_2030 in the second regression fit; infinite L set to the cap"),
 ]
 
 

@@ -120,11 +120,12 @@ Breach curve, {s['breach_curve']['label']}: [figure](results/figures/credit_mc_b
 
 **Caveats**
 
-- Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. This pushes breach probabilities up and is not checked against history here.
+- Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. Unit-root tests do not reject this, but they have low power (`docs/decisions.md` section 25).
 - No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
 - Fixed costs: input costs do not move with product prices, and FY25 production is held constant, so there is no natural hedge and no volume response.
 - Refinancing is assumed, as in the deterministic core.
-- Each annual price is an end-of-year style GBM step used as a full-year average, which overstates the volatility of annual averages.
+- Sigma is monthly volatility x sqrt(12), which is below the 12-month volatility in the same data (`docs/decisions.md` section 25). Each annual price is one GBM step used as a full-year average.
+- DAP returns have fat tails; normality is rejected for DAP but not for aluminium or gold.
 - The start point is the FY25 average, not current prices.
 """
 
