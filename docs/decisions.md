@@ -190,3 +190,7 @@ Alumina explains only part of the v0.1 back-test miss. The FY25 gap is 1,631 SAR
 ## 30. Corporate gap resampling (Q3)
 
 Each annual gap is the sum of four draws with replacement from the five quarterly gaps with rows (Q2-25 to Q2-26), independent across years and paths and independent of prices. Q1-25 has no row and was not derived. Five points is very few, so this shows the size of the effect, not a fitted distribution. The Q2-26 gap rests on the rounded 3.9bn headline group EBITDA. The resampled mean is 4 x 372.6 = 1,490, against the FY25 fixed 1,440, so the comparison includes a small level shift as well as the added variance; it was not re-centred because that would no longer be pure empirical resampling.
+
+## 31. Importance sampling (Q4)
+
+The queue asks for a capex point with crude p < 5% for P(max L > 3.0). None exists on this model: p is about 5.1% at zero capex and rises from there, so the condition cannot be met at x = 3.0. The method is run at capex 0 to 4,000 at x = 3.0 anyway, and at capex 0 with x = 5.0 (about 4%), which does meet it. The shift is one-step cross-entropy: the mean of the standard normals on breaching pilot paths, from a separate stream. IS paths are iid, not antithetic, and crude is iid at the same n, so the SE ratio isolates the IS effect. The shift is fixed before the IS run, so the estimator is unbiased. The event is broad (many ways to breach across 15 shocks), so one mean shift can only capture part of it, and the gain here is modest compared with a single sharp tail.

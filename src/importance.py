@@ -1,0 +1,53 @@
+"""Importance sampling for breach probabilities: mean shift of the standard normals, weighted by the likelihood ratio."""
+import numpy as np
+
+from src import credit, credit_mc
+
+
+def likelihood_ratio(Z, mu):
+    """dP/dQ for Z ~ N(mu, I) under Q and N(0, I) under P: exp(-mu.Z + |mu|^2 / 2), per path. Z: (n, ...)."""
+    axes = tuple(range(1, Z.ndim))
+    return np.exp(-(Z * mu).sum(axis=axes) + 0.5 * (mu**2).sum())
+
+
+def breach(Z, capex, inp, model, x):
+    E = credit_mc.group_ebitda(credit_mc.simulate_prices(Z, model), model)
+    return (credit.waterfall(E, capex, inp)["L"] > x).any(axis=1)
+
+
+def shift_from_pilot(capex, inp, model, x, n_pilot, rng):
+    """One-step cross-entropy shift: the average standard normal among breaching pilot paths. For a Gaussian family
+    this mean is the minimizer of the cross-entropy to the zero-variance density, estimated from the pilot."""
+    Z = rng.standard_normal((n_pilot, len(inp["years"]), len(credit_mc.COMMODITIES)))
+    flags = breach(Z, capex, inp, model, x)
+    return Z[flags].mean(axis=0)
+
+
+def estimate(capex, inp, model, x, mu, n, rng, z):
+    """IS estimate of P(max L > x) with iid paths. Returns the estimate, SE, CI, and diagnostics."""
+    Z = rng.standard_normal((n, len(inp["years"]), len(credit_mc.COMMODITIES))) + mu
+    w = likelihood_ratio(Z, mu)
+    y = w * breach(Z, capex, inp, model, x)
+    p, se = float(y.mean()), float(y.std(ddof=1) / np.sqrt(n))
+    return {"p": p, "se": se, "lo": p - z * se, "hi": p + z * se, "mean_weight": float(w.mean()),
+            "mean_weight_se": float(w.std(ddof=1) / np.sqrt(n)), "share_breach_under_shift": float((y > 0).mean()),
+            "effective_sample_size": float(w.sum()**2 / (w**2).sum())}
+
+
+def crude(capex, inp, model, x, n, rng, z):
+    Z = rng.standard_normal((n, len(inp["years"]), len(credit_mc.COMMODITIES)))
+    f = breach(Z, capex, inp, model, x).astype(float)
+    p, se = float(f.mean()), float(f.std(ddof=1) / np.sqrt(n))
+    return {"p": p, "se": se, "lo": p - z * se, "hi": p + z * se}
+
+
+def compare(capex, inp, model, x, n_pilot, n, seed, z):
+    """IS vs crude at equal n on independent streams. SE ratio is crude SE / IS SE."""
+    mu = shift_from_pilot(capex, inp, model, x, n_pilot, np.random.default_rng([seed, 41]))
+    i = estimate(capex, inp, model, x, mu, n, np.random.default_rng([seed, 42]), z)
+    c = crude(capex, inp, model, x, n, np.random.default_rng([seed, 43]), z)
+    gap = abs(i["p"] - c["p"])
+    return {"capex": float(capex), "x": x, "n": n, "n_pilot": n_pilot, "is": i, "crude": c,
+            "se_ratio_crude_over_is": c["se"] / i["se"], "variance_reduction_factor": (c["se"] / i["se"])**2,
+            "abs_gap": gap, "combined_half_width": z * float(np.hypot(i["se"], c["se"])),
+            "mu_norm": float(np.sqrt((mu**2).sum())), "mu_by_factor": mu.sum(axis=0).tolist()}

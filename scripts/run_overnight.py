@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import corporate, credit, credit_mc, overnight_plots as op, tail  # noqa: E402
+from src import corporate, credit, credit_mc, importance, overnight_plots as op, tail  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
@@ -66,7 +66,22 @@ def q3_corporate():
     op.corporate_figure(rows, x, inp["capex_guidance"], FIG / "q3_corporate.png")
 
 
-ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate)]
+def q4_importance():
+    a, inp, model, grid = ctx()
+    pilot, n, z, seed = int(a.num("on_is_pilot_n")), int(a.num("on_is_n")), model["z"], model["seed"]
+    x, alt = inp["thresholds"]["high"], a.num("on_is_x_alt")
+    rows = [importance.compare(c, inp, model, x, pilot, n, seed, z) for c in grid if c <= a.num("on_is_capex_high")]
+    conforming = importance.compare(0.0, inp, model, alt, pilot, n, seed, z)
+    meets = [r["capex"] for r in rows if r["crude"]["hi"] < 0.05]
+    save_item("q4_importance", {"rows_x3": rows, "conforming_case_x5_capex0": conforming,
+                                "capex_points_with_crude_below_5pct_at_x3": meets})
+    table([{"capex": r["capex"], "x": r["x"], "p_is": r["is"]["p"], "se_is": r["is"]["se"], "p_crude": r["crude"]["p"],
+            "se_crude": r["crude"]["se"], "se_ratio": r["se_ratio_crude_over_is"],
+            "effective_sample_size": r["is"]["effective_sample_size"]} for r in rows + [conforming]], "q4_importance.csv")
+    op.importance_figure(rows, x, FIG / "q4_importance.png")
+
+
+ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance)]
 
 
 def main():

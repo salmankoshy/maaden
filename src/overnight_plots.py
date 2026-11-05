@@ -81,3 +81,27 @@ def corporate_figure(rows, x, guidance, path):
     _capex_axis(ax, guidance)
     ax.set_title("Paired difference with 95% CI", loc="left", color=INK, fontsize=11)
     _finish(fig, path)
+
+
+def importance_figure(rows, x, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4), facecolor=SURFACE)
+    c = np.array([r["capex"] for r in rows]) / 1e3
+    ax = axes[0]
+    _style(ax)
+    for key, label, color in (("crude", "Crude", SERIES4[1]), ("is", "Importance sampling", SERIES4[0])):
+        ax.errorbar(c, [r[key]["p"] for r in rows], yerr=[r[key]["p"] - r[key]["lo"] for r in rows], color=color, lw=2,
+                    capsize=3, label=label)
+    _pct(ax)
+    _capex_axis(ax)
+    ax.set_ylabel(f"P(max L > {x:.1f}x)", color=INK_2)
+    ax.set_title("Estimates at equal n, with 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    ax.plot(c, [r["se_ratio_crude_over_is"] for r in rows], "o-", color=SERIES4[0], lw=2, ms=8, mec=SURFACE, mew=2)
+    ax.axhline(1, color=INK_2, lw=1)
+    ax.set_ylim(bottom=0)
+    _capex_axis(ax)
+    ax.set_ylabel("Crude SE / IS SE", color=INK_2)
+    ax.set_title("SE ratio at equal n", loc="left", color=INK, fontsize=11)
+    _finish(fig, path)

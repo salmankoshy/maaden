@@ -54,6 +54,10 @@ ANALYST_PARAMS = [
     ("on_tail_tol", "0.00001", "", "", "Reverse stress bisection width"),
     ("on_corp_quarters", "Q2-25,Q3-25,Q4-25,Q1-26,Q2-26", "", "", "Quarters with a corporate gap row, for resampling"),
     ("on_quarters_per_year", "4", "", "", "Unit: quarters summed into one annual gap"),
+    ("on_is_pilot_n", "20000", "paths", "", "Cross-entropy pilot size"),
+    ("on_is_n", "200000", "paths", "", "IS and crude sample size"),
+    ("on_is_capex_high", "4000", "SAR m", "", "IS capex grid top; lowest-probability end of the capex grid"),
+    ("on_is_x_alt", "5", "x", "", "Higher level at which crude p < 5% at zero capex"),
 ]
 
 
