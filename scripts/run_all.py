@@ -1,4 +1,5 @@
-"""One command -> results/results.json, figures, and the credit core outputs. Never fetches data."""
+"""One command -> results/results.json, figures, and the credit core outputs. Never fetches data.
+--full also recomputes the heavy overnight items in results/overnight/; without it their cached results are merged."""
 import json
 import sys
 from pathlib import Path
@@ -65,6 +66,9 @@ def main():
                         list(thresholds.values()), {k_: cur[k_] for k_ in res["mode"]},
                         res_dir / "figures" / "v01_hist.png", clip_max=thresholds["high"] * 2)
     print(f"wrote {res_dir / 'results.json'} and figures/v01_hist.png")
+    if "--full" in sys.argv:
+        import run_overnight
+        run_overnight.main()
     run_credit.main()
     return out
 

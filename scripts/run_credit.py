@@ -11,7 +11,7 @@ import pandas as pd  # noqa: E402
 
 from src import credit, credit_analysis, credit_mc, credit_xlsx, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
-from src.report_utils import clean, git_hash  # noqa: E402
+from src.report_utils import clean, git_hash, load_items  # noqa: E402
 
 RES = ROOT / "results"
 
@@ -54,6 +54,7 @@ def build():
         "output_analysis": credit_analysis.results(inp, a),
         "input_diagnostics": credit_analysis.input_diagnostics(a)[0],
         "regression_sensitivity": credit_analysis.regression_sensitivity(inp, credit_mc.load_model(a)),
+        "overnight": load_items(),
     }
 
 

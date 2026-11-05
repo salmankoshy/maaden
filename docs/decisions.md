@@ -125,6 +125,8 @@ Formulas not machine-verified: LibreOffice is not installed on the build machine
 
 ## 24. Funding-gap test
 
+Confirmed by the owner: the cumulative reading is correct, because liquidity is a stock.
+
 The funding cap is applied to the cumulative deficit (the rise in gross debt since 31-Dec-25), not to each year separately: liquidity is a stock, and a facility drawn in one year is gone the next. Applied year by year, the same cap would almost never bind. No new facilities are added, so this asks what happens on today's committed funding. All cash counts as usable because the minimum-cash row is a PLACEHOLDER and is not read, which makes the test lenient. Refinancing is still assumed, so a maturity does not use up the cap. The flag does not change the debt path, so Tier 1 and Tier 2 numbers are unchanged.
 
 ## 25. Is GBM defensible? (Tier 3 diagnostics; the Tier 2 model is unchanged)
@@ -171,3 +173,7 @@ Alumina explains only part of the v0.1 back-test miss. The FY25 gap is 1,631 SAR
 - Variance reduction: plain run with the same seed and n; CRN compared with a second antithetic run at seed `credit_oa_second_seed`, SE = sqrt(se_a^2 + se_b^2).
 - Regression X: each commodity's correlated shocks summed over five years and divided by sqrt(5), which is standard normal. Y: L_2030 at guidance capex. CIs cluster on antithetic pairs, because the two paths in a pair are not independent.
 - Infinite leverage: paths with EBITDA_2030 <= 0 cannot enter OLS. The uncapped fit excludes them (208 of 10,000) and is dominated by near-zero EBITDA paths (R2 0.04). A second fit caps L at `credit_reg_cap_x` and keeps every path (R2 0.77). Both are reported, so no outlier is removed silently. The cap is arbitrary; read the capped fit for relative size, not as a precise slope.
+
+## 28. Overnight queue: how heavy results are stored
+
+`scripts/run_all.py --full` runs `scripts/run_overnight.py`, which writes one file per item to `results/overnight/`. The normal run reads those files and merges them into `results/credit.json` under the key `overnight`, so `pytest` stays fast and the numbers do not change between runs. Key paths in the docs read `overnight.<item>.<field>`.

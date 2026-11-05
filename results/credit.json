@@ -120,7 +120,7 @@
     ],
     "cap": 25252.97
   },
-  "git_hash": "6a4996dc3ad30aaea80e4582663036f95138d45a",
+  "git_hash": "8173a5459855c30bc2b804fdc117f2c03ee65088",
   "input_diagnostics": {
     "aluminum": {
       "excess_kurtosis": 0.19977436928929926,
@@ -325,6 +325,7 @@
       "threshold": 3.0
     }
   },
+  "overnight": {},
   "regression_sensitivity": {
     "cap_x": 20.0,
     "capex": 15500.0,

@@ -1,4 +1,5 @@
 """Shared helpers for result files."""
+import json
 import subprocess
 from pathlib import Path
 
@@ -27,3 +28,19 @@ def clean(o):
     if isinstance(o, np.ndarray):
         return clean(o.tolist())
     return o
+
+
+OVERNIGHT = ROOT / "results" / "overnight"
+
+
+def save_item(name, data):
+    """Write one overnight item's results; run_credit merges them into credit.json under 'overnight'."""
+    OVERNIGHT.mkdir(parents=True, exist_ok=True)
+    with open(OVERNIGHT / f"{name}.json", "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(clean(data), indent=2, sort_keys=True) + "\n")
+
+
+def load_items():
+    if not OVERNIGHT.exists():
+        return {}
+    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(OVERNIGHT.glob("*.json"))}

@@ -5,3 +5,4 @@ __pycache__/
 # results/figures/*.png are tracked (kept)
 .venv/
 docs/ai_transcripts/
+.claude/
