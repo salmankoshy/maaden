@@ -114,7 +114,7 @@ Formulas not machine-verified: LibreOffice is not installed on the build machine
 - Zero-drift GBM, E[P_t] = P_0: no view on commodity direction. The log-price drift is -sigma^2/2 so the price itself has no expected change.
 - Sigma from monthly log returns, price_fit_start to price_anchor_date, annualized by sqrt(12), ddof = 1: same estimator as v0.1, so aluminium matches its 0.1590.
 - Correlation from the same monthly window, applied unchanged to annual shocks via Cholesky. This assumes annual correlation equals monthly; it is not tested.
-- Annual steps. Each year's price is one GBM step used as that year's average, which overstates the volatility of annual averages (the average of a GBM over a year varies less than its end point). Conservative; left as specified.
+- Annual steps. Each year's price is one GBM step used as that year's average. Corrected in Tier 3: an earlier version of this note said this overstates volatility. Section 25 shows the sqrt(12) sigma is below the 12-month volatility in the same data, so Tier 2 volatility is more likely too low than too high. Left as specified.
 - Start at the FY25 Pink Sheet average so sigma = 0 reproduces Tier 1. Prices at the anchor differ from it, so the first year's change is not centred on current prices.
 - Q = FY25 production for each segment. For aluminium this exceeds primary sales volume (section "Input notes"), so the aluminium sensitivity is on the high side. Gold is the only price driver for the BMNM segment.
 - Costs fixed: phosphate input costs (for example ammonia, sulphur) do not move with DAP, so DAP moves EBITDA one-for-one. DAP is the largest single driver.
@@ -126,3 +126,48 @@ Formulas not machine-verified: LibreOffice is not installed on the build machine
 ## 24. Funding-gap test
 
 The funding cap is applied to the cumulative deficit (the rise in gross debt since 31-Dec-25), not to each year separately: liquidity is a stock, and a facility drawn in one year is gone the next. Applied year by year, the same cap would almost never bind. No new facilities are added, so this asks what happens on today's committed funding. All cash counts as usable because the minimum-cash row is a PLACEHOLDER and is not read, which makes the test lenient. Refinancing is still assumed, so a maturity does not use up the cap. The flag does not change the debt path, so Tier 1 and Tier 2 numbers are unchanged.
+
+## 25. Is GBM defensible? (Tier 3 diagnostics; the Tier 2 model is unchanged)
+
+Window: the Tier 2 fit window, 201 monthly log returns. Prices are nominal, because no CPI snapshot is in `inputs/`.
+
+| | Aluminium | DAP | Gold |
+|---|---|---|---|
+| Lilliefors p (normal returns) | 0.215 | 0.001 (table floor) | 0.437 |
+| Excess kurtosis | 0.20 | 4.95 | -0.04 |
+| AR(1) phi on log price | 0.982 | 0.983 | 1.008 |
+| Small-sample bias, -(1+3 phi)/n | -0.020 | -0.020 | -0.020 |
+| Bias-corrected phi | 1.002 | 1.002 | 1.028 |
+| ADF p | 0.451 | 0.405 | 0.974 |
+| Half-life, raw phi (months) | 38 | 39 | none |
+| Lag-1 autocorrelation of returns | 0.22 | 0.25 | 0.29 |
+| 12-month variance ratio | 1.47 | 1.34 | 1.85 |
+| Sigma, monthly x sqrt(12) | 0.159 | 0.235 | 0.123 |
+| Sigma, overlapping 12-month returns | 0.193 | 0.272 | 0.168 |
+
+The K-S p-values in `credit.json` use estimated parameters and are too high, so Lilliefors is the one to read.
+
+**Verdict: defensible as a simple baseline, not as the final word on levels.**
+
+- Unit root: ADF does not reject for any of the three, and bias correction takes phi to about 1 or above. These data give no evidence for mean reversion, so a random walk is not contradicted. ADF has low power in 16 years of data, so this does not prove there is no mean reversion either. If the raw half-lives of 38-39 months for aluminium and DAP were right, a five-year GBM would be too wide.
+- Normality: acceptable for aluminium and gold. Rejected for DAP, which has fat tails, and DAP is the largest EBITDA driver. GBM understates DAP's extreme monthly moves.
+- Independence: rejected in spirit. Positive return autocorrelation and variance ratios above 1 mean sqrt(12) understates 12-month volatility by 14-26% in sigma terms. Part of this is expected because Pink Sheet prices are monthly averages, which builds in autocorrelation. Tier 2 sigmas are more likely too low than too high on this count.
+
+The errors point in opposite directions: the missing cost response and possible mean reversion would overstate the spread, while the low sigma understates it. The net effect on breach probabilities is not measured.
+
+## 26. Aluminium margin diagnostic
+
+`scripts/al_margin_diag.py` regresses quarterly aluminium EBITDA on realized price x production x FX, Q1-25 to Q2-26 (all 6 quarters with the three rows). Result: slope 0.65 (95% CI -0.32 to 1.63), intercept -755 SAR m (-3,510 to 1,999), R2 0.46. With 6 points the CI includes both 0 and 1, so this neither supports nor rejects the anchor's slope of 1. Q2-25 uses the stored realized price of 2,600 (the 2,701 conflict is in the input notes).
+
+The unit-cost anchor (b 1.0632, c 2,208 USD/t, calibrated on H1-26) has a slope of 1 by construction and an intercept of about -2,056 SAR m at mean production. It fits Q1-26 and Q2-26 to within 10 SAR m by construction and under-predicts all of 2025: by 340, 293, 270 and 1,035 SAR m for Q1 to Q4.
+
+Alumina effect: Q2-26 alumina sold at 315 USD/t against a cost of 355, a loss of 40 USD/t. On Q2-26 production that is -65 SAR m; Q1-26 is +52 (315 vs 285), so H1-26 nets to about zero. FY25 was strongly positive (422 vs 325): +688 SAR m on all 1,891 kmt produced, or +125 on the 344 kmt reported as sold. An anchor calibrated on H1-26 therefore carries almost no alumina margin, which pushes it below 2025 actuals.
+
+Alumina explains only part of the v0.1 back-test miss. The FY25 gap is 1,631 SAR m (2,211 predicted, 3,842 actual). Alumina's +125 to +688 covers 8% to 42% of it, and the upper end assumes all alumina produced earns the external margin. The rest is unexplained here; FRP sales and the production-based Q are candidates that were not tested. The note on the Q2-26 `alumina_realized_usd_t` row says the alumina loss "explains" the miss, which is stronger than this result supports. The row is unchanged.
+
+## 27. Output analysis and regression choices
+
+- Sample size: n >= z^2 s^2 / eps^2, with eps = 0.005 (absolute) or 10% of the pilot p (relative). Reported with s^2 from iid paths, and from antithetic pair means (n in pairs, doubled to paths). A pilot of 100 is noisy, so these are rough.
+- Variance reduction: plain run with the same seed and n; CRN compared with a second antithetic run at seed `credit_oa_second_seed`, SE = sqrt(se_a^2 + se_b^2).
+- Regression X: each commodity's correlated shocks summed over five years and divided by sqrt(5), which is standard normal. Y: L_2030 at guidance capex. CIs cluster on antithetic pairs, because the two paths in a pair are not independent.
+- Infinite leverage: paths with EBITDA_2030 <= 0 cannot enter OLS. The uncapped fit excludes them (208 of 10,000) and is dominated by near-zero EBITDA paths (R2 0.04). A second fit caps L at `credit_reg_cap_x` and keeps every path (R2 0.77). Both are reported, so no outlier is removed silently. The cap is arbitrary; read the capped fit for relative size, not as a precise slope.
