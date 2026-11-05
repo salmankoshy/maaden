@@ -105,3 +105,32 @@ def importance_figure(rows, x, path):
     ax.set_ylabel("Crude SE / IS SE", color=INK_2)
     ax.set_title("SE ratio at equal n", loc="left", color=INK, fontsize=11)
     _finish(fig, path)
+
+
+def ou_figure(rows, xs, curve, guidance, x, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    c = np.array([r["capex"] for r in rows]) / 1e3
+    ax = axes[0]
+    _style(ax)
+    for key, label, col in (("p_gbm", "GBM (Tier 2)", SERIES4[0]), ("p_ou_hat", "OU, raw phi", SERIES4[1]), ("p_ou_c", "OU, Kendall-corrected phi", SERIES4[2])):
+        ax.fill_between(c, [r[key]["lo"] for r in rows], [r[key]["hi"] for r in rows], color=col, alpha=0.2, lw=0)
+        ax.plot(c, [r[key]["p"] for r in rows], color=col, lw=2, label=label)
+    ax.set_ylim(0, 1)
+    _pct(ax)
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"P(max L > {x:.1f}x)", color=INK_2)
+    ax.set_title("Breach probability against capex, by price model", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    cur = curve[str(guidance)]
+    ax.plot(xs, cur["gbm"], color=SERIES4[0], lw=2, label="GBM")
+    ax.plot(xs, cur["ou_hat"], color=SERIES4[1], lw=2, label="OU, raw phi")
+    ax.plot(xs, cur["ou_c"], color=SERIES4[2], lw=2, label="OU, Kendall-corrected phi")
+    ax.set_ylim(0, 1)
+    _pct(ax)
+    ax.set_xlabel("Leverage level x", color=INK_2)
+    ax.set_ylabel("P(max L > x)", color=INK_2)
+    ax.set_title(f"Breach curve, capex {guidance / 1e3:.1f}bn held flat (assumption)", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    _finish(fig, path)

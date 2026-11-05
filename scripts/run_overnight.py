@@ -8,8 +8,8 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import corporate, credit, credit_mc, importance, overnight_plots as op, tail  # noqa: E402
-from src.inputs import Assumptions  # noqa: E402
+from src import corporate, credit, credit_mc, importance, ou, overnight_plots as op, tail  # noqa: E402
+from src.inputs import Assumptions, load_prices  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
 RES = ROOT / "results"
@@ -81,7 +81,48 @@ def q4_importance():
     op.importance_figure(rows, x, FIG / "q4_importance.png")
 
 
-ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance)]
+def q5_ou():
+    a, inp, model, grid = ctx()
+    px, cpi = load_prices(), ou.load_cpi()
+    Z, E_gbm = credit_mc.make_paths(inp, model)
+    x, z = inp["thresholds"]["high"], model["z"]
+    window = px.loc[a.str("price_fit_start"):a.str("price_anchor_date"), credit_mc.COMMODITIES]
+    real = ou.real_log_prices(window, cpi, credit.FY)
+    specs, Es = {}, {}
+    for spec in ("c", "hat"):
+        f = ou.fit_model(a, px, cpi, spec)
+        specs[spec] = f
+        Es[spec] = credit_mc.group_ebitda(ou.simulate_prices(Z, model, f), model)
+    boot = {c: ou.bootstrap_half_life(real[c].values, int(a.num("on_ou_n_boot")), np.random.default_rng(model["seed"]),
+                                      a.num("on_ci_tail")) for c in credit_mc.COMMODITIES}
+    rows = []
+    for c in grid:
+        base = (credit.waterfall(E_gbm, c, inp)["L"] > x).any(axis=1)
+        row = {"capex": float(c), "p_gbm": credit_mc.pair_ci(base, z)}
+        for spec in ("c", "hat"):
+            flags = (credit.waterfall(Es[spec], c, inp)["L"] > x).any(axis=1)
+            row[f"p_ou_{spec}"] = credit_mc.pair_ci(flags, z)
+            row[f"diff_{spec}"] = credit_mc.pair_diff_ci(flags, base, z)
+        rows.append(row)
+    xs = model["curve_x"]
+    curve = {}
+    for c in (10000.0, inp["capex_guidance"], 20000.0):
+        curve[str(c)] = {"gbm": [float((credit.waterfall(E_gbm, c, inp)["L"].max(axis=1) > v).mean()) for v in xs]}
+        for spec in ("c", "hat"):
+            curve[str(c)][f"ou_{spec}"] = [float((credit.waterfall(Es[spec], c, inp)["L"].max(axis=1) > v).mean()) for v in xs]
+    pct = {k: np.percentile(E, [5, 50, 95], axis=0)[:, -1].tolist() for k, E in (("gbm", E_gbm), ("ou_c", Es["c"]), ("ou_hat", Es["hat"]))}
+    save_item("q5_ou", {"threshold": x, "fit": specs, "half_life_bootstrap_months_kendall": boot, "rows": rows, "x_grid": xs,
+                        "breach_curves": curve, "ebitda_2030_p5_p50_p95": pct,
+                        "cpi_note": "Oct-2025 log-interpolated; fit window ends Sep-2026 (last CPI)"})
+    table([{"capex": r["capex"], "p_gbm": r["p_gbm"]["p"], "p_ou_kendall": r["p_ou_c"]["p"], "p_ou_raw_phi": r["p_ou_hat"]["p"],
+            "diff_kendall": r["diff_c"]["diff"], "diff_kendall_lo": r["diff_c"]["lo"], "diff_kendall_hi": r["diff_c"]["hi"],
+            "diff_raw": r["diff_hat"]["diff"], "diff_raw_lo": r["diff_hat"]["lo"], "diff_raw_hi": r["diff_hat"]["hi"]} for r in rows], "q5_ou_vs_gbm.csv")
+    table([{"commodity": c, **{k: specs["c"]["params"][c][k] for k in ("n", "phi_hat", "phi_c", "adf_p_value", "theta_hat", "kappa", "sigma", "half_life_months")},
+            "half_life_raw_phi": ou.half_life(specs["c"]["params"][c]["phi_hat"]), **boot[c]} for c in credit_mc.COMMODITIES], "q5_ou_fit.csv")
+    op.ou_figure(rows, xs, curve, inp["capex_guidance"], x, FIG / "q5_ou_vs_gbm.png")
+
+
+ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou)]
 
 
 def main():

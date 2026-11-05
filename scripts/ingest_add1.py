@@ -58,6 +58,8 @@ ANALYST_PARAMS = [
     ("on_is_n", "200000", "paths", "", "IS and crude sample size"),
     ("on_is_capex_high", "4000", "SAR m", "", "IS capex grid top; lowest-probability end of the capex grid"),
     ("on_is_x_alt", "5", "x", "", "Higher level at which crude p < 5% at zero capex"),
+    ("on_ou_n_boot", "1000", "", "", "Bootstrap draws for the half-life CI"),
+    ("on_ci_tail", "0.025", "", "", "Lower tail for percentile CIs (95%)"),
 ]
 
 
