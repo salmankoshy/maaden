@@ -289,3 +289,5 @@ on_opt_kn_n0_breach,1000,reps,,ANALYST,,2026-11-04,,KN first stage for breach fl
 on_opt_tol,25,SAR m,,ANALYST,,2026-11-04,,Bisection tolerance for the frontier
 on_opt_edge_n_paths,1000000,paths,,ANALYST,,2026-11-04,,"Large-sample check of no-policy breach at zero capex, which sits on the 5% limit"
 on_opt_edge_runs,2,,,ANALYST,,2026-11-04,,Independent large-sample runs
+on_vr_n_paths,100000,paths,,ANALYST,,2026-11-04,,Equal n for the antithetic and CRN rows of the variance-reduction table
+on_vr_capex,"0,8000,15500",SAR m,,ANALYST,,2026-11-04,,"Capex points for the variance-reduction table; grid points, not a forecast"

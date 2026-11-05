@@ -120,7 +120,7 @@
     ],
     "cap": 25252.97
   },
-  "git_hash": "4d8165c57d561be76bb3987d2dc8ed604499ae98",
+  "git_hash": "a435aac8fd10f0853598400b0b4ecf9829a6a3f8",
   "input_diagnostics": {
     "aluminum": {
       "excess_kurtosis": 0.19977436928929926,
@@ -8859,6 +8859,221 @@
             "p": 0.050248,
             "se": 0.00021260848383057246
           }
+        }
+      ]
+    },
+    "q13_variance_reduction": {
+      "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams.",
+      "rows": [
+        {
+          "estimand": "P(max L > 3x), capex 0",
+          "n_paths": 100000,
+          "se_ratio": 1.0275233703250253,
+          "se_with": 0.000673975865197959,
+          "se_without": 0.0006925259525259318,
+          "source": "fresh run, equal n",
+          "technique": "antithetic",
+          "variance_reduction_factor": 1.0558042765640991
+        },
+        {
+          "estimand": "P(max L > 3x), capex 8000",
+          "n_paths": 100000,
+          "se_ratio": 1.2507603319610086,
+          "se_with": 0.0011173914807597314,
+          "se_without": 0.0013975889394054447,
+          "source": "fresh run, equal n",
+          "technique": "antithetic",
+          "variance_reduction_factor": 1.5644014080072124
+        },
+        {
+          "estimand": "P(max L > 3x), capex 15500",
+          "n_paths": 100000,
+          "se_ratio": 1.923397216820918,
+          "se_with": 0.0008143672340411528,
+          "se_without": 0.0015663516714249023,
+          "source": "fresh run, equal n",
+          "technique": "antithetic",
+          "variance_reduction_factor": 3.699456853674453
+        },
+        {
+          "estimand": "P difference, capex 500 vs 0",
+          "n_paths": 100000,
+          "se_ratio": 3.888983228483063,
+          "se_with": 0.0002582390012132849,
+          "se_without": 0.0010042871446586824,
+          "source": "same draws vs two independent iid streams",
+          "technique": "CRN",
+          "variance_reduction_factor": 15.124190551422549
+        },
+        {
+          "estimand": "P difference, 50% collar vs none, capex 0",
+          "n_paths": 100000,
+          "se_ratio": 4.200528428547378,
+          "se_with": 0.00022758518822708568,
+          "se_without": 0.0009559780530641796,
+          "source": "same draws vs independent streams (hedged SE from the antithetic run, treated as iid)",
+          "technique": "CRN",
+          "variance_reduction_factor": 17.644439079034708
+        },
+        {
+          "estimand": "P difference, capex 8500 vs 8000",
+          "n_paths": 100000,
+          "se_ratio": 4.5758865192293126,
+          "se_with": 0.0004362005541244399,
+          "se_without": 0.0019960042352983806,
+          "source": "same draws vs two independent iid streams",
+          "technique": "CRN",
+          "variance_reduction_factor": 20.938737436864553
+        },
+        {
+          "estimand": "P difference, 50% collar vs none, capex 8000",
+          "n_paths": 100000,
+          "se_ratio": 6.378905966543437,
+          "se_with": 0.00030820553176897443,
+          "se_without": 0.001966014105522804,
+          "source": "same draws vs independent streams (hedged SE from the antithetic run, treated as iid)",
+          "technique": "CRN",
+          "variance_reduction_factor": 40.69044133000346
+        },
+        {
+          "estimand": "P difference, capex 16000 vs 15500",
+          "n_paths": 100000,
+          "se_ratio": 5.147008717600293,
+          "se_with": 0.00042946758532878474,
+          "se_without": 0.002210473405614003,
+          "source": "same draws vs two independent iid streams",
+          "technique": "CRN",
+          "variance_reduction_factor": 26.49169873905342
+        },
+        {
+          "estimand": "P difference, 50% collar vs none, capex 15500",
+          "n_paths": 100000,
+          "se_ratio": 7.304268249681663,
+          "se_with": 0.0003034556964487471,
+          "se_without": 0.00221652180875562,
+          "source": "same draws vs independent streams (hedged SE from the antithetic run, treated as iid)",
+          "technique": "CRN",
+          "variance_reduction_factor": 53.35233466330763
+        },
+        {
+          "estimand": "Asian put price, geometric control",
+          "n_paths": 200000,
+          "se_ratio": 24.139906928752257,
+          "se_with": 0.005490378594156849,
+          "se_without": 0.13253722826656,
+          "source": "overnight.q8_asian, same draws",
+          "technique": "control variate",
+          "variance_reduction_factor": 582.7351065288212
+        },
+        {
+          "estimand": "Asian call price, geometric control",
+          "n_paths": 200000,
+          "se_ratio": 23.778462642605852,
+          "se_with": 0.006731675405635509,
+          "se_without": 0.16006889215505254,
+          "source": "overnight.q8_asian, same draws",
+          "technique": "control variate",
+          "variance_reduction_factor": 565.4152856458021
+        },
+        {
+          "estimand": "P(max L > 3x), capex 0",
+          "n_paths": 200000,
+          "se_ratio": 2.3687293199306754,
+          "se_with": 0.00020740726674010762,
+          "se_without": 0.0004912916738939753,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 5.61087859109924
+        },
+        {
+          "estimand": "P(max L > 3x), capex 500",
+          "n_paths": 200000,
+          "se_ratio": 2.346490157102216,
+          "se_with": 0.0002218863490436458,
+          "se_without": 0.0005206541340262615,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 5.506016057377582
+        },
+        {
+          "estimand": "P(max L > 3x), capex 1000",
+          "n_paths": 200000,
+          "se_ratio": 2.312272820673142,
+          "se_with": 0.0002386319953469625,
+          "se_without": 0.0005517822769837811,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 5.3466055972237285
+        },
+        {
+          "estimand": "P(max L > 3x), capex 1500",
+          "n_paths": 200000,
+          "se_ratio": 2.2602210933346254,
+          "se_with": 0.0002583291081728877,
+          "se_without": 0.000583880899314683,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 5.10859939075477
+        },
+        {
+          "estimand": "P(max L > 3x), capex 2000",
+          "n_paths": 200000,
+          "se_ratio": 2.2001144185490134,
+          "se_with": 0.00028068296378496593,
+          "se_without": 0.0006175346356643741,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 4.840503454707263
+        },
+        {
+          "estimand": "P(max L > 3x), capex 2500",
+          "n_paths": 200000,
+          "se_ratio": 2.1306536390959447,
+          "se_with": 0.0003056975140748192,
+          "se_without": 0.0006513355208260973,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 4.539684929792792
+        },
+        {
+          "estimand": "P(max L > 3x), capex 3000",
+          "n_paths": 200000,
+          "se_ratio": 2.0648081185580236,
+          "se_with": 0.0003324682993389978,
+          "se_without": 0.0006864832436383419,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 4.263432566463125
+        },
+        {
+          "estimand": "P(max L > 3x), capex 3500",
+          "n_paths": 200000,
+          "se_ratio": 1.995977489984183,
+          "se_with": 0.00036136820970216876,
+          "se_without": 0.0007212828121614126,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 3.983926140523559
+        },
+        {
+          "estimand": "P(max L > 3x), capex 4000",
+          "n_paths": 200000,
+          "se_ratio": 1.9318221260083985,
+          "se_with": 0.0003911142765694362,
+          "se_without": 0.000755563213274605,
+          "source": "overnight.q4_importance.rows_x3",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 3.7319367265356087
+        },
+        {
+          "estimand": "P(max L > 5x), capex 0",
+          "n_paths": 200000,
+          "se_ratio": 2.7426570277921543,
+          "se_with": 0.00015877522352139646,
+          "se_without": 0.00043546598263022817,
+          "source": "overnight.q4_importance.conforming_case_x5_capex0",
+          "technique": "importance sampling",
+          "variance_reduction_factor": 7.522167572097693
         }
       ]
     },

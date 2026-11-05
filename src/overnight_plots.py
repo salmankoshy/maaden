@@ -314,3 +314,18 @@ def frontier_figure(front, limits, guidance, path):
         ax.set_title(title, loc="left", color=INK, fontsize=11)
     axes[0].legend(frameon=False, fontsize=8, loc="lower right")
     _finish(fig, path)
+
+
+def vr_figure(rows, path):
+    fig, ax = plt.subplots(figsize=(10, 0.32 * len(rows) + 1.4), facecolor=SURFACE)
+    _style(ax)
+    techs = ["antithetic", "CRN", "control variate", "importance sampling"]
+    y = np.arange(len(rows))
+    ax.barh(y, [r["variance_reduction_factor"] for r in rows], height=0.66, color=[SERIES4[techs.index(r["technique"])] for r in rows])
+    ax.set_xscale("log")
+    ax.axvline(1, color=INK_2, lw=1)
+    ax.set_yticks(y, [f"{r['technique']}: {r['estimand']}" for r in rows], fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlabel("Variance reduction factor (SE without / SE with)^2, log scale", color=INK_2)
+    ax.set_title("Variance reduction at equal n", loc="left", color=INK, fontsize=11)
+    _finish(fig, path)

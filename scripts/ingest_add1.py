@@ -110,6 +110,8 @@ ANALYST_PARAMS = [
     ("on_opt_tol", "25", "SAR m", "", "Bisection tolerance for the frontier"),
     ("on_opt_edge_n_paths", "1000000", "paths", "", "Large-sample check of no-policy breach at zero capex, which sits on the 5% limit"),
     ("on_opt_edge_runs", "2", "", "", "Independent large-sample runs"),
+    ("on_vr_n_paths", "100000", "paths", "", "Equal n for the antithetic and CRN rows of the variance-reduction table"),
+    ("on_vr_capex", "0,8000,15500", "SAR m", "", "Capex points for the variance-reduction table; grid points, not a forecast"),
 ]
 
 

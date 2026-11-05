@@ -8,9 +8,9 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail  # noqa: E402
+from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail, vr_summary  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
-from src.report_utils import save_item  # noqa: E402
+from src.report_utils import load_items, save_item  # noqa: E402
 
 RES = ROOT / "results"
 FIG = RES / "figures"
@@ -435,9 +435,49 @@ def q12_optimize():
     op.frontier_figure(front, limits, inp["capex_guidance"], FIG / "q12_frontier.png")
 
 
+def q13_variance_reduction():
+    a, inp, model, _ = ctx()
+    x, z = inp["thresholds"]["high"], model["z"]
+    n = int(a.num("on_vr_n_paths"))
+    caps = [float(v) for v in a.list("on_vr_capex")]
+    Z_a, E_a = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 5000)
+    _, E_p = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 6000, antithetic=False)
+    _, E_q = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 7000, antithetic=False)
+    breach = lambda E, c, extra=0.0: (credit.waterfall(E + extra, c, inp)["L"] > x).any(axis=1)
+    iid = lambda f: float(f.std(ddof=1) / np.sqrt(len(f)))
+    rows = []
+    for c in caps:
+        f_a, f_p = breach(E_a, c), breach(E_p, c)
+        rows.append(vr_summary.row("antithetic", f"P(max L > {x:g}x), capex {c:.0f}", n, iid(f_p), credit_mc.pair_ci(f_a, z)["se"], "fresh run, equal n"))
+    st = collar.strikes(a, inp, model, model["p0"][credit_mc.COMMODITIES.index("aluminum")])
+    P_a = credit_mc.simulate_prices(Z_a, model)
+    cash = collar.hedge_cash(P_a, model, st["floor_ratio"], st["call_ratio"], 0.5)
+    for c in caps:
+        lo, hi = breach(E_a, c), breach(E_a, c + a.num("on_capex_step"))
+        indep = vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(breach(E_q, c + a.num("on_capex_step"))))
+        rows.append(vr_summary.row("CRN", f"P difference, capex {c + a.num('on_capex_step'):.0f} vs {c:.0f}", n, indep, credit_mc.pair_diff_ci(hi, lo, z)["se"],
+                                   "same draws vs two independent iid streams"))
+        h = breach(E_a, c, cash)
+        rows.append(vr_summary.row("CRN", f"P difference, 50% collar vs none, capex {c:.0f}", n, vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(h)),
+                                   credit_mc.pair_diff_ci(h, lo, z)["se"], "same draws vs independent streams (hedged SE from the antithetic run, treated as iid)"))
+    q8 = load_items()["q8_asian"]
+    for leg in ("put", "call"):
+        rows.append(vr_summary.row("control variate", f"Asian {leg} price, geometric control", int(a.num("on_asian_price_n")), q8[leg]["plain_se"], q8[leg]["cv_se"],
+                                   "overnight.q8_asian, same draws"))
+    q4 = load_items()["q4_importance"]
+    for r in q4["rows_x3"]:
+        rows.append(vr_summary.row("importance sampling", f"P(max L > 3x), capex {r['capex']:.0f}", r["n"], r["crude"]["se"], r["is"]["se"], "overnight.q4_importance.rows_x3"))
+    cf = q4["conforming_case_x5_capex0"]
+    rows.append(vr_summary.row("importance sampling", f"P(max L > {cf['x']:g}x), capex 0", cf["n"], cf["crude"]["se"], cf["is"]["se"], "overnight.q4_importance.conforming_case_x5_capex0"))
+    save_item("q13_variance_reduction", {"rows": rows, "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams."})
+    table(rows, "q13_variance_reduction.csv")
+    op.vr_figure(rows, FIG / "q13_variance_reduction.png")
+
+
 ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou),
          ("q6_backtest", q6_backtest), ("q7_collar", q7_collar), ("q8_asian", q8_asian), ("q9_deferral", q9_deferral),
-         ("q10_disruption", q10_disruption), ("q11_rates", q11_rates), ("q12_optimize", q12_optimize)]
+         ("q10_disruption", q10_disruption), ("q11_rates", q11_rates), ("q12_optimize", q12_optimize),
+         ("q13_variance_reduction", q13_variance_reduction)]
 
 
 def main():
