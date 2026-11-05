@@ -231,3 +231,5 @@ on_tail_q,0.95,,,ANALYST,,2026-11-04,,Tail level for VaR and ES; CFaR uses 1 - q
 on_tail_n_boot,200,,,ANALYST,,2026-11-04,,Pair bootstrap draws for the ES CI
 on_tail_cap_x,20,x,,ANALYST,,2026-11-04,,Cap on L_2030 for finite ES; infinite L set to the cap
 on_tail_tol,0.00001,,,ANALYST,,2026-11-04,,Reverse stress bisection width
+on_corp_quarters,"Q2-25,Q3-25,Q4-25,Q1-26,Q2-26",,,ANALYST,,2026-11-04,,"Quarters with a corporate gap row, for resampling"
+on_quarters_per_year,4,,,ANALYST,,2026-11-04,,Unit: quarters summed into one annual gap

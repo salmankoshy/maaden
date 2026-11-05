@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_mc, overnight_plots as op, tail  # noqa: E402
+from src import corporate, credit, credit_mc, overnight_plots as op, tail  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
@@ -44,7 +44,29 @@ def q2_tail():
     op.tail_figure(rows, xs, inp["capex_guidance"], FIG / "q2_tail.png")
 
 
-ITEMS = [("q2_tail", q2_tail)]
+def q3_corporate():
+    a, inp, model, grid = ctx()
+    _, E = credit_mc.make_paths(inp, model)
+    quarters = a.list("on_corp_quarters")
+    q = np.array([a.sar_m("corporate_ebitda", p) for p in quarters])
+    n, T = E.shape
+    gaps = corporate.annual_gaps(q, n, T, int(a.num("on_quarters_per_year")), np.random.default_rng([model["seed"], 3]))
+    E_alt = corporate.replace_gap(E, model["corporate"], gaps)
+    x, z = inp["thresholds"]["high"], model["z"]
+    rows = []
+    for c in grid:
+        base = (credit.waterfall(E, c, inp)["L"] > x).any(axis=1)
+        alt = (credit.waterfall(E_alt, c, inp)["L"] > x).any(axis=1)
+        rows.append({"capex": float(c), "p_fixed": float(base.mean()), "p_resampled": float(alt.mean()),
+                     **{f"diff_{k}": v for k, v in credit_mc.pair_diff_ci(alt, base, z).items()}})
+    save_item("q3_corporate", {"quarters": quarters, "quarterly_gaps": q, "fixed_gap": model["corporate"],
+                               "annual_mean_implied": q.mean() * a.num("on_quarters_per_year"),
+                               "annual_gap_mean": gaps.mean(), "annual_gap_sd": gaps.std(), "threshold": x, "rows": rows})
+    table(rows, "q3_corporate.csv")
+    op.corporate_figure(rows, x, inp["capex_guidance"], FIG / "q3_corporate.png")
+
+
+ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate)]
 
 
 def main():

@@ -88,6 +88,15 @@ def pair_ci(flags, z):
             "hits": int(b.sum()), "n": len(b)}
 
 
+def pair_diff_ci(a, b, z):
+    """Mean of a - b on common draws, CI from antithetic pair means of the difference. Not clipped."""
+    d = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
+    half = len(d) // 2
+    pairs = 0.5 * (d[:half] + d[half:])
+    se = float(pairs.std(ddof=1) / np.sqrt(half))
+    return {"diff": float(pairs.mean()), "se": se, "lo": float(pairs.mean() - z * se), "hi": float(pairs.mean() + z * se)}
+
+
 def iid_se(flags):
     """Standard error if the same flags were treated as independent draws."""
     p = np.mean(flags)

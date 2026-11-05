@@ -53,3 +53,31 @@ def tail_figure(rows, xs, guidance, path):
     ax.set_title("Reverse stress test", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
+
+
+def diff_band(ax, x, rows, color, label, prefix="diff_"):
+    ax.fill_between(x, [r[prefix + "lo"] for r in rows], [r[prefix + "hi"] for r in rows], color=color, alpha=0.2, lw=0)
+    ax.plot(x, [r[prefix + "diff"] for r in rows], color=color, lw=2, label=label)
+    ax.axhline(0, color=INK_2, lw=1)
+
+
+def corporate_figure(rows, x, guidance, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    c = np.array([r["capex"] for r in rows]) / 1e3
+    ax = axes[0]
+    _style(ax)
+    ax.plot(c, [r["p_fixed"] for r in rows], color=SERIES4[0], lw=2, label="Fixed gap")
+    ax.plot(c, [r["p_resampled"] for r in rows], color=SERIES4[1], lw=2, ls="--", label="Resampled gap")
+    ax.set_ylim(0, 1)
+    _pct(ax)
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"P(max L > {x:.1f}x)", color=INK_2)
+    ax.set_title("Breach probability, two corporate cost models", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    diff_band(ax, c, rows, SERIES4[0], "Resampled minus fixed")
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.1f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_title("Paired difference with 95% CI", loc="left", color=INK, fontsize=11)
+    _finish(fig, path)

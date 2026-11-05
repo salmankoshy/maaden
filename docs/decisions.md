@@ -186,3 +186,7 @@ Alumina explains only part of the v0.1 back-test miss. The FY25 gap is 1,631 SAR
 - Covenant level q95 is the leverage limit that would be breached with only 5% probability: a covenant would need to sit there for the path to pass 95% of the time. Not a statement about Ma'aden's real covenants.
 - Reverse stress: uniform multiplier (1 - h) on every year's EBITDA. Reported for the flat FY25 EBITDA and per path. "By 2030" means max over the years, so at zero capex the first year binds; this has a closed form that the test checks.
 - CIs: order-statistic binomial for quantiles, pair bootstrap for capped ES. Both are approximate.
+
+## 30. Corporate gap resampling (Q3)
+
+Each annual gap is the sum of four draws with replacement from the five quarterly gaps with rows (Q2-25 to Q2-26), independent across years and paths and independent of prices. Q1-25 has no row and was not derived. Five points is very few, so this shows the size of the effect, not a fitted distribution. The Q2-26 gap rests on the rounded 3.9bn headline group EBITDA. The resampled mean is 4 x 372.6 = 1,490, against the FY25 fixed 1,440, so the comparison includes a small level shift as well as the added variance; it was not re-centred because that would no longer be pure empirical resampling.

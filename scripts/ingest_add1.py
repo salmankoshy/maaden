@@ -52,6 +52,8 @@ ANALYST_PARAMS = [
     ("on_tail_n_boot", "200", "", "", "Pair bootstrap draws for the ES CI"),
     ("on_tail_cap_x", "20", "x", "", "Cap on L_2030 for finite ES; infinite L set to the cap"),
     ("on_tail_tol", "0.00001", "", "", "Reverse stress bisection width"),
+    ("on_corp_quarters", "Q2-25,Q3-25,Q4-25,Q1-26,Q2-26", "", "", "Quarters with a corporate gap row, for resampling"),
+    ("on_quarters_per_year", "4", "", "", "Unit: quarters summed into one annual gap"),
 ]
 
 
