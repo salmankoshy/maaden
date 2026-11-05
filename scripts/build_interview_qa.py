@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def qa_items(c):
+def _core_items(c):
     b, m, s = c["base"], c["metrics"], c["stochastic"]
     th = b["thresholds"]
     low, high = th["low"], th["high"]
@@ -112,6 +112,86 @@ def qa_items(c):
          "Then I would replace permanent price shocks with a mean-reverting price model if the data supports it, and add input costs that move with DAP.",
          "plan, no numbers", "maaden-build-plan.md"),
     ]
+
+
+def _row(rows, **match):
+    hits = [r for r in rows if all(r.get(k) == v for k, v in match.items())]
+    assert len(hits) == 1, match
+    return hits[0]
+
+
+def _ci(d, key="p"):
+    return f"{100 * d[key]:.1f}% [{100 * d['lo']:.1f}, {100 * d['hi']:.1f}]"
+
+
+def _pts(d, key="diff"):
+    return f"{100 * d[key]:+.2f} pts [{100 * d['lo']:+.2f}, {100 * d['hi']:+.2f}]"
+
+
+def overnight_items(c):
+    """Q2-Q12 results. Each answer names the credit.json key it reads."""
+    o, g = c["overnight"], c["base"]["capex_guidance_2026"]
+    q2 = {r["capex"]: r for r in o["q2_tail"]["rows"]}
+    q3 = _row(o["q3_corporate"]["rows"], capex=g)
+    q4 = o["q4_importance"]["rows_x3"][0]
+    q5 = {r["capex"]: r for r in o["q5_ou"]["rows"]}
+    fit = o["q5_ou"]["fit"]["hat"]["params"]
+    bt = o["q6_backtest"]["rolling"]
+    q7 = _row(o["q7_collar"]["gbm"]["rows"], capex=g, ratio=0.75)
+    q8 = _row(o["q8_asian"]["rows"], capex=16000.0, ratio=0.75)
+    q9 = _row(o["q9_deferral"]["rows"], capex=16000.0, trigger=2.0, defer=0.5, roic=0.1)
+    q10 = _row(o["q10_disruption"]["rows"], capex=16000.0, mean_months=6.0, haircut=0.5, law="exponential", **{"lambda": 0.5})
+    q11 = o["q11_rates"]
+    q11r = _row(q11["rows"], capex=16000.0, swap_share=0.5)
+    q12 = o["q12_optimize"]
+    f0 = _row(q12["frontier"], hedge=0.0, trigger=None, defer=0.0, swap=0.0)
+    fh = _row(q12["frontier"], hedge=0.75, trigger=None, defer=0.0, swap=0.0)
+    edge = q12["zero_capex_no_policy_large_sample"]
+    vol = q12["zero_capex_breach_by_volatility_source"]
+    feas = lambda v: "infeasible" if v is None else f"SAR {v:,.0f}m"
+    return [
+        ("How bad is the tail, not just the probability?",
+         f"The 95th percentile of peak leverage is {q2[0.0]['covenant_level_q95_max_L']:.2f}x at zero capex and {q2[16000.0]['covenant_level_q95_max_L']:.1f}x at 16bn. "
+         f"Expected shortfall of 2030 leverage is infinite at every capex because some paths have EBITDA at or below zero, so I report a capped version.",
+         "order-statistic VaR and ES", "overnight.q2_tail.rows"),
+        ("Does holding the corporate cost gap fixed matter?",
+         f"Resampling the five observed quarterly gaps adds {100 * q3['diff_diff']:+.2f} pts [{100 * q3['diff_lo']:+.2f}, {100 * q3['diff_hi']:+.2f}] to breach probability at guidance capex. It is significant but small, and five quarters is a thin sample.",
+         "paired CRN difference", "overnight.q3_corporate.rows"),
+        ("How do you estimate a probability near 5% precisely?",
+         f"Importance sampling with a cross-entropy mean shift: at zero capex it gives {_ci(q4['is'])} with an SE {q4['se_ratio_crude_over_is']:.2f} times smaller than crude MC at the same n.",
+         "likelihood-ratio weighting", "overnight.q4_importance.rows_x3"),
+        ("Is GBM the right price model?",
+         f"Not obviously. On CPI-deflated prices ADF rejects a unit root for aluminium (p = {fit['aluminum']['adf_p_value']:.3f}), is borderline for DAP ({fit['dap']['adf_p_value']:.3f}) and does not for gold ({fit['gold']['adf_p_value']:.2f}). "
+         f"Under OU, breach at zero capex is {_ci(q5[0.0]['p_ou_hat'])} against {_ci(q5[0.0]['p_gbm'])} under GBM, so model risk is as large as any policy effect.",
+         "AR(1) with Kendall correction; exact OU step", "overnight.q5_ou"),
+        ("Did you backtest the price bands?",
+         f"Yes, rolling 10-year fits, 12 months ahead. GBM P5-P95 bands cover aluminium {100 * bt['aluminum']['full']['gbm']['coverage']:.0f}%, DAP {100 * bt['dap']['full']['gbm']['coverage']:.0f}% and gold {100 * bt['gold']['full']['gbm']['coverage']:.0f}% of outcomes against a 90% target; Newey-West CIs are wide because the windows overlap.",
+         "coverage of realized prices", "overnight.q6_backtest.rolling"),
+        ("Would hedging aluminium help?",
+         f"A little. A 75% zero-cost collar (floor 90%, call at {o['q7_collar']['strikes_at_spot']['call_ratio']:.3f} x F) changes breach at guidance capex by {_pts(q7)}. "
+         f"Under zero-drift GBM its expected P&L is zero by construction, so the benefit is purely tail shaping.",
+         "Black-76, premiums matched", "overnight.q7_collar"),
+        ("Why not an average-price collar?",
+         f"Averaging lowers both premiums, but the hedge then pays on a smoother price and protects less: versus the European collar it adds {100 * q8['vs_euro_diff']:+.2f} pts of breach at 16bn. Pricing used a geometric control variate with SE about {o['q8_asian']['cv_se_ratio_put']:.0f} times smaller.",
+         "MC with geometric control variate", "overnight.q8_asian"),
+        ("What about deferring capex when leverage rises?",
+         f"Deferring 50% of capex once leverage passes 2.0x changes breach at 16bn by {_pts(q9)}, at SAR {q9['ebitda_forgone_per_year']['mean']:,.0f}m a year of forgone EBITDA (ROIC 10% assumption), and leaves SAR {q9['mean_backlog_2030']:,.0f}m unspent at 2030.",
+         "trigger on lagged leverage, backlog", "overnight.q9_deferral"),
+        ("What if exports are disrupted?",
+         f"In a severe scenario (0.5 outages a year, 6-month mean, 50% volume lost) breach rises {_pts(q10)} at 16bn. The grid is a scenario grid, not a calibrated frequency; historical event citations are still to do.",
+         "compound Poisson outages", "overnight.q10_disruption"),
+        ("Is floating-rate exposure a big deal?",
+         f"No. With Vasicek fitted to SOFR as a SAIBOR proxy, the 5-year swap rate is {100 * q11['swap_rate_5y']:.2f}%, and swapping half the floating debt changes breach at 16bn by {_pts(q11r['vs_unswapped'])}. Rate risk is small next to commodity risk.",
+         "Vasicek closed-form par swap", "overnight.q11_rates"),
+        ("So how much capex can Ma'aden carry?",
+         f"Under this model, very little at a strict limit. At zero capex the no-policy breach probability is {100 * edge[0]['constant_rate']['p']:.2f}% [{100 * edge[0]['constant_rate']['lo']:.2f}, {100 * edge[0]['constant_rate']['hi']:.2f}] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is {feas(f0['gbm_0.05'])}; a 75% collar makes it {feas(fh['gbm_0.05'])}. "
+         f"At 10% the no-policy frontier is {feas(f0['gbm_0.1'])}. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is {100 * vol['dap_sigma_zero']['p']:.1f}%. That is a model-risk caveat, not a verdict on the company.",
+         "s* = max capex with UCB95 <= limit; KN selection", "overnight.q12_optimize"),
+    ]
+
+
+def qa_items(c):
+    return _core_items(c) + overnight_items(c)
 
 
 def main():

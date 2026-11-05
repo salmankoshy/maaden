@@ -141,3 +141,80 @@ First, move to the H1-26 balance sheet and source covenants, swaps and the sover
 
 - Formula: plan, no numbers
 - Source: maaden-build-plan.md
+
+## 21. How bad is the tail, not just the probability?
+
+The 95th percentile of peak leverage is 3.25x at zero capex and 52.7x at 16bn. Expected shortfall of 2030 leverage is infinite at every capex because some paths have EBITDA at or below zero, so I report a capped version.
+
+- Formula: order-statistic VaR and ES
+- Source: overnight.q2_tail.rows
+
+## 22. Does holding the corporate cost gap fixed matter?
+
+Resampling the five observed quarterly gaps adds +0.23 pts [+0.02, +0.44] to breach probability at guidance capex. It is significant but small, and five quarters is a thin sample.
+
+- Formula: paired CRN difference
+- Source: overnight.q3_corporate.rows
+
+## 23. How do you estimate a probability near 5% precisely?
+
+Importance sampling with a cross-entropy mean shift: at zero capex it gives 5.1% [5.0, 5.1] with an SE 2.37 times smaller than crude MC at the same n.
+
+- Formula: likelihood-ratio weighting
+- Source: overnight.q4_importance.rows_x3
+
+## 24. Is GBM the right price model?
+
+Not obviously. On CPI-deflated prices ADF rejects a unit root for aluminium (p = 0.006), is borderline for DAP (0.070) and does not for gold (0.94). Under OU, breach at zero capex is 0.3% [0.2, 0.4] against 5.2% [4.8, 5.6] under GBM, so model risk is as large as any policy effect.
+
+- Formula: AR(1) with Kendall correction; exact OU step
+- Source: overnight.q5_ou
+
+## 25. Did you backtest the price bands?
+
+Yes, rolling 10-year fits, 12 months ahead. GBM P5-P95 bands cover aluminium 83%, DAP 77% and gold 68% of outcomes against a 90% target; Newey-West CIs are wide because the windows overlap.
+
+- Formula: coverage of realized prices
+- Source: overnight.q6_backtest.rolling
+
+## 26. Would hedging aluminium help?
+
+A little. A 75% zero-cost collar (floor 90%, call at 1.123 x F) changes breach at guidance capex by -0.37 pts [-0.57, -0.17]. Under zero-drift GBM its expected P&L is zero by construction, so the benefit is purely tail shaping.
+
+- Formula: Black-76, premiums matched
+- Source: overnight.q7_collar
+
+## 27. Why not an average-price collar?
+
+Averaging lowers both premiums, but the hedge then pays on a smoother price and protects less: versus the European collar it adds +0.12 pts of breach at 16bn. Pricing used a geometric control variate with SE about 24 times smaller.
+
+- Formula: MC with geometric control variate
+- Source: overnight.q8_asian
+
+## 28. What about deferring capex when leverage rises?
+
+Deferring 50% of capex once leverage passes 2.0x changes breach at 16bn by -5.27 pts [-5.75, -4.79], at SAR 163m a year of forgone EBITDA (ROIC 10% assumption), and leaves SAR 12,650m unspent at 2030.
+
+- Formula: trigger on lagged leverage, backlog
+- Source: overnight.q9_deferral
+
+## 29. What if exports are disrupted?
+
+In a severe scenario (0.5 outages a year, 6-month mean, 50% volume lost) breach rises +18.83 pts [+18.14, +19.52] at 16bn. The grid is a scenario grid, not a calibrated frequency; historical event citations are still to do.
+
+- Formula: compound Poisson outages
+- Source: overnight.q10_disruption
+
+## 30. Is floating-rate exposure a big deal?
+
+No. With Vasicek fitted to SOFR as a SAIBOR proxy, the 5-year swap rate is 4.28%, and swapping half the floating debt changes breach at 16bn by +0.07 pts [-0.04, +0.18]. Rate risk is small next to commodity risk.
+
+- Formula: Vasicek closed-form par swap
+- Source: overnight.q11_rates
+
+## 31. So how much capex can Ma'aden carry?
+
+Under this model, very little at a strict limit. At zero capex the no-policy breach probability is 5.04% [4.99, 5.08] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is infeasible; a 75% collar makes it SAR 494m. At 10% the no-policy frontier is SAR 2,686m. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is 0.0%. That is a model-risk caveat, not a verdict on the company.
+
+- Formula: s* = max capex with UCB95 <= limit; KN selection
+- Source: overnight.q12_optimize

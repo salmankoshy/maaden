@@ -6,7 +6,7 @@ v0.1 uses zero drift (mu = 0, so E[S_t] = S_0): a 12-month credit view should no
 
 ## 2. Real vs nominal (fit real, re-inflate at $\pi$)
 
-_TBD_
+The credit core is nominal: GBM is fitted to nominal Pink Sheet prices with zero drift, and costs, the corporate gap and the interest rate are flat nominal. The OU alternative (section 32) is fitted to CPI-deflated prices and simulated in FY25 money. It is not re-inflated, because `pi_expected_inflation` is a PLACEHOLDER and is not read. Real prices against flat costs are consistent in FY25 terms; flat nominal debt against real EBITDA slightly overstates leverage if inflation is positive. The planned "fit real, re-inflate at pi" step waits on a sourced inflation input.
 
 ## 3. Margin model (unit-cost anchor vs linear regression; back-test)
 
@@ -36,39 +36,39 @@ corporate_ebitda is DERIVED, not sourced: sum of Al, phosphate and bmnm segment 
 
 ## 9. OU vs GBM per series (ADF result, half-life CI)
 
-_TBD_
+See sections 25 (nominal) and 32 (real). On real prices ADF rejects a unit root for aluminium, is borderline for DAP and does not reject for gold; bootstrap half-life CIs are wide (`overnight.q5_ou.half_life_bootstrap_months_kendall`). Gold keeps GBM in both specs. No single model is chosen: both are reported side by side, because the backtest (section 33) does not separate them clearly and the choice moves breach probabilities by more than any policy does.
 
 ## 10. Correlation on residuals; fit window; 2020-22 stress
 
-_TBD_
+GBM correlation comes from monthly log returns; OU correlation comes from AR(1) residuals, so the shocks of each model are correlated as fitted. Fit window: 2010-01 to the anchor month for both (the OU real series ends 2026-09 with the last CPI). The 2020-22 stress is the Q6 fixed-origin fan fitted only on data to 2019-12 (`overnight.q6_backtest.fit_on_pre_2020`); DAP stayed inside its GBM band in a small share of months, which is the clearest sign that the fitted volatility understates stress periods.
 
 ## 11. Capex ladders: attributable share, volume linkage, online lag
 
-_TBD_
+Not built. The credit core uses a flat annual capex grid with no project schedule, no attributable share for joint ventures, and no EBITDA from new capacity, so every result is a function of flat capex. A capex ladder needs a project-level schedule (amount, Ma'aden share, start year, ramp) that is NOT_FILLED; source: Ma'aden investor presentations and Integrated Report 2025 project pages (Salman). The deferral item (section 36) is the only place capex timing moves.
 
 ## 12. Waterfall: $\phi$, $C_{\min}$, refinancing
 
-_TBD_
+phi, the floating share, is 1 - fixed_rate_share = sukuk over principal (input row), used by the +100 bp shock (section 21) and the Vasicek item (section 38). C_min, a minimum cash balance, is not modeled: cash and time deposits are held at the 31-Dec-25 level, and every deficit is borrowed. All maturities are refinanced at the same all-in rate; the funding-gap test (section 24) is the check on whether that is plausible against the liquidity stock.
 
 ## 13. Tax: effective rate definition (zakat + tax over profit before zakat and tax)
 
-_TBD_
+tau_eff = (zakat - income tax credit + severance fee) / profit before zakat and tax, FY25, from the inputs row `tau_eff`. It is applied to max(EBITDA - D&A - interest, 0): no loss carry-forward and no deferred tax. Including the severance fee (a mining levy) roughly sextuples the rate against the ex-severance figure in the row's note. Because the severance fee is not strictly a profit tax, applying it to profit is an approximation; Salman should confirm whether to keep it in tau or move it into costs.
 
 ## 14. Natural hedge: market-linked vs administered input costs
 
-_TBD_
+Not built. Costs are fixed in every model, so a fall in product prices reaches EBITDA in full, with no offset from cheaper inputs (gas, sulphur, ammonia, alumina, power). That is the main structural reason the zero-capex breach probability is near 5% (section 39). Splitting costs into market-linked and administered parts needs cost-line data and input price series that are NOT_FILLED (Integrated Report 2025 segment cost notes; Pink Sheet sulphur and natural gas).
 
 ## 15. Disruption scenario parameters and sources
 
-_TBD_
+See section 37. Rates {0, 0.1, 0.25, 0.5} a year, mean durations {1, 3, 6} months and haircuts {25, 50%} form an analyst scenario grid, not a calibrated frequency. Historical event citations TODO (Salman); candidate events to check, not verified here: Red Sea shipping disruption and any disclosed plant or port outages.
 
 ## 16. Collar strike reference (model-implied forward, zero cost)
 
-_TBD_
+See section 34. There is no forward curve in the inputs, so F is the price at each roll: the October 2026 spot for quoted strike levels, and in simulation the previous model year's price with the FY25 average at the first roll. Zero cost is enforced by solving the call strike; because the strike ratio does not depend on F, the collar is zero-cost at every roll. A model-implied forward under zero drift equals spot, so the two references coincide in this model.
 
 ## 17. Deferral cost definition
 
-_TBD_
+See section 36. Cost = EBITDA forgone, ROIC x backlog lagged two years, with ROIC on an analyst grid {0, 5, 10, 15%}. The policy search (section 39) holds ROIC at 10%. Lower debt from deferring is not counted as a saving, and backlog unspent at 2030 is reported but not charged, which flatters deferral; both are stated with each result.
 
 ## 18. Antithetic CI method; multiplicity correction
 
@@ -258,3 +258,7 @@ One table, with SE with and without each technique at the same number of paths. 
 ## 41. Excel Policies and Frontier sheets (Q14)
 
 The two sheets hold values copied from results/overnight, with a "not live" label in A1, because the simulations cannot run as spreadsheet formulas. They are added after the formula sheets, and a test checks that the formula sheets are cell-for-cell the same as a build without them. Frontier cells read "infeasible" when the UCB is above the limit even at zero capex.
+
+## 42. Draft documents (Q15)
+
+The draft report and slides outline are generated by `scripts/build_draft_report.py`, and each number is printed with its credit.json key path; a test resolves every cited path. Interview answers and the README table are generated in the same way, so the documents cannot drift from the results. All are marked DRAFT: the wording is the agent's, and Salman should rewrite the prose in his own voice before submission.

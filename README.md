@@ -2,6 +2,31 @@
 
 Credit model for Ma'aden. Course project, INDENG 174. Plan: [maaden-build-plan.md](maaden-build-plan.md).
 
+## What's built
+
+Capex is a flat annual amount over 2026-2030 in every item; results are reported across a capex grid. Overnight items (Q2-Q14) are recomputed by `python scripts/run_all.py --full`; their results are under `overnight` in `results/credit.json`.
+
+| Item | What | Code | Status |
+|---|---|---|---|
+| Tier 1 | Deterministic waterfall, breakevens, funding gap, Excel | `src/credit.py, src/credit_xlsx.py` | built |
+| Tier 2 | Correlated GBM, antithetic + CRN, breach vs capex | `src/credit_mc.py` | built |
+| Tier 3 | Diagnostics, output analysis, regression sensitivity | `src/credit_analysis.py` | built |
+| Q1 | Housekeeping: phase note, .gitignore, results committed | `CLAUDE.md, .gitignore` | done |
+| Q2 | Tail metrics, reverse stress | `src/tail.py` | built |
+| Q3 | Corporate gap resampling | `src/corporate.py` | built |
+| Q4 | Importance sampling | `src/importance.py` | built |
+| Q5 | OU on real prices; zero-capex breach GBM 5.2% vs OU 0.3% | `src/ou.py` | built |
+| Q6 | Rolling-origin backtest, 2020-22 window | `src/backtest.py` | built |
+| Q7 | Black-76 zero-cost aluminium collar | `src/options.py, src/collar.py` | built |
+| Q8 | Asian collar, geometric control variate | `src/options.py` | built |
+| Q9 | Capex deferral policy grid | `src/policy_sim.py` | built |
+| Q10 | Compound Poisson export outages | `src/disruption.py` | built; event citations TODO |
+| Q11 | Vasicek (SOFR proxy) and pay-fixed swap | `src/rates.py` | built |
+| Q12 | KN + subset selection; frontier at 5%: no policy infeasible (zero-capex p 5.04%), 75% collar SAR 494m | `src/optimize.py` | built |
+| Q13 | Variance-reduction summary at equal n | `src/vr_summary.py` | built |
+| Q14 | Excel Policies and Frontier value sheets | `src/credit_xlsx.py` | built |
+| Q15 | Draft report, slides outline, interview Q&A, decisions | `scripts/build_*.py, docs/` | draft |
+
 ## Credit core (deterministic, FY25 audited base)
 
 How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: audited balance sheet at 31-Dec-25, FY25 group EBITDA of SAR 16,159m. SAR m unless stated.
@@ -117,7 +142,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25 (H1-26 balance sheet not yet obtained).
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git 6a4996d)
+### Results (seed 42, git db77a44)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
@@ -146,6 +171,7 @@ Margin back-test (model at period-average Pink Sheet price, Q = production, SAR 
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Python 3.11+
 pytest
 python scripts/run_all.py        # writes results/*.json, tables, figures and the Excel model
+python scripts/run_all.py --full # also recomputes the overnight items Q2-Q14 (a few minutes)
 python scripts/build_readme.py   # regenerates this file from the result files
 ```
 

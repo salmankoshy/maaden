@@ -146,7 +146,7 @@ def test_interview_qa_generated_from_results():
     import build_interview_qa as qa
     c = json.loads((root / "results" / "credit.json").read_text())
     items = qa.qa_items(c)
-    assert len(items) == 20
+    assert len(items) == 31
     assert all(len(i) == 4 and all(i) for i in items)
     text = " ".join(i[1] for i in items)
     assert "NOT_FILLED" in text
@@ -161,10 +161,17 @@ def test_draft_report_sections_and_marking():
     from pathlib import Path
     root = Path(credit.__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "scripts"))
+    import re
     import build_draft_report as dr
     t = dr.text(json.loads((root / "results" / "credit.json").read_text()),
                 json.loads((root / "results" / "results.json").read_text()))
-    heads = ["Problem & motivation", "Data", "Analytic methods", "Model", "Simulation design", "Preliminary results",
-             "Limitations", "Further work"]
+    heads = ["Problem and motivation", "Analytic methods", "Simulation algorithms", "Primary results and impact", "Further work"]
     assert [h[3:] for h in t.splitlines() if h.startswith("## ")] == heads
-    assert t.count("PRELIMINARY") >= 10
+    assert "DRAFT" in t.splitlines()[0]
+    c = json.loads((root / "results" / "credit.json").read_text())
+    paths = re.findall(r"\[`([^`]+)`\]", t + dr.slides(c))
+    assert len(paths) >= 60
+    for p in paths:
+        dr.resolve(c, p)  # every cited number points at a real key
+    assert dr.slides(c).count("## ") == 8
+

@@ -130,6 +130,46 @@ Breach curve, {s['breach_curve']['label']}: [figure](results/figures/credit_mc_b
 """
 
 
+def built_section(c):
+    """What's built, by item. Status is what the code at this commit does; headline numbers are read from credit.json."""
+    o, g = c["overnight"], c["base"]["capex_guidance_2026"]
+    q12 = o["q12_optimize"]
+    f0 = next(r for r in q12["frontier"] if r["hedge"] == 0 and r["trigger"] is None and r["swap"] == 0)
+    fh = next(r for r in q12["frontier"] if r["hedge"] == 0.75 and r["trigger"] is None and r["swap"] == 0)
+    feas = lambda v: "infeasible" if v is None else f"SAR {v:,.0f}m"
+    edge = q12["zero_capex_no_policy_large_sample"][0]["constant_rate"]
+    q5 = o["q5_ou"]["rows"][0]
+    rows = [
+        ("Tier 1", "Deterministic waterfall, breakevens, funding gap, Excel", "src/credit.py, src/credit_xlsx.py", "built"),
+        ("Tier 2", "Correlated GBM, antithetic + CRN, breach vs capex", "src/credit_mc.py", "built"),
+        ("Tier 3", "Diagnostics, output analysis, regression sensitivity", "src/credit_analysis.py", "built"),
+        ("Q1", "Housekeeping: phase note, .gitignore, results committed", "CLAUDE.md, .gitignore", "done"),
+        ("Q2", "Tail metrics, reverse stress", "src/tail.py", "built"),
+        ("Q3", "Corporate gap resampling", "src/corporate.py", "built"),
+        ("Q4", "Importance sampling", "src/importance.py", "built"),
+        ("Q5", f"OU on real prices; zero-capex breach GBM {100 * q5['p_gbm']['p']:.1f}% vs OU {100 * q5['p_ou_hat']['p']:.1f}%", "src/ou.py", "built"),
+        ("Q6", "Rolling-origin backtest, 2020-22 window", "src/backtest.py", "built"),
+        ("Q7", "Black-76 zero-cost aluminium collar", "src/options.py, src/collar.py", "built"),
+        ("Q8", "Asian collar, geometric control variate", "src/options.py", "built"),
+        ("Q9", "Capex deferral policy grid", "src/policy_sim.py", "built"),
+        ("Q10", "Compound Poisson export outages", "src/disruption.py", "built; event citations TODO"),
+        ("Q11", "Vasicek (SOFR proxy) and pay-fixed swap", "src/rates.py", "built"),
+        ("Q12", f"KN + subset selection; frontier at 5%: no policy {feas(f0['gbm_0.05'])} (zero-capex p {100 * edge['p']:.2f}%), 75% collar {feas(fh['gbm_0.05'])}", "src/optimize.py", "built"),
+        ("Q13", "Variance-reduction summary at equal n", "src/vr_summary.py", "built"),
+        ("Q14", "Excel Policies and Frontier value sheets", "src/credit_xlsx.py", "built"),
+        ("Q15", "Draft report, slides outline, interview Q&A, decisions", "scripts/build_*.py, docs/", "draft"),
+    ]
+    body = "\n".join(f"| {a} | {b} | `{m}` | {st} |" for a, b, m, st in rows)
+    return f"""## What's built
+
+Capex is a flat annual amount over 2026-2030 in every item; results are reported across a capex grid. Overnight items (Q2-Q14) are recomputed by `python scripts/run_all.py --full`; their results are under `overnight` in `results/credit.json`.
+
+| Item | What | Code | Status |
+|---|---|---|---|
+{body}
+"""
+
+
 def main():
     r = json.loads((ROOT / "results" / "results.json").read_text())
     c = json.loads((ROOT / "results" / "credit.json").read_text())
@@ -141,6 +181,7 @@ def main():
 
 Credit model for Ma'aden. Course project, INDENG 174. Plan: [maaden-build-plan.md](maaden-build-plan.md).
 
+{built_section(c)}
 {credit_section(c)}
 {funding_section(c)}
 {stochastic_section(c)}
@@ -191,6 +232,7 @@ Margin back-test (model at period-average Pink Sheet price, Q = production, SAR 
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Python 3.11+
 pytest
 python scripts/run_all.py        # writes results/*.json, tables, figures and the Excel model
+python scripts/run_all.py --full # also recomputes the overnight items Q2-Q14 (a few minutes)
 python scripts/build_readme.py   # regenerates this file from the result files
 ```
 
