@@ -50,8 +50,8 @@ Q16 FINAL_OVERNIGHT_REPORT.md: for each Q item, what was built, the commit hash,
 - [x] Q8
 - [x] Q9
 - [x] Q10
-- [ ] Q11
-- [ ] Q12
+- [x] Q11
+- [x] Q12
 - [ ] Q13
 - [ ] Q14
 - [ ] Q15

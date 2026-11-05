@@ -265,3 +265,52 @@ def disruption_figure(rows, guidance, x, path):
     ax.set_title("Duration law, 0.5 a year, mean 6 months, haircut 50%", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
+
+
+def rates_figure(rows, guidance, x, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    shares = sorted({r["swap_share"] for r in rows})
+    ax = axes[0]
+    _style(ax)
+    for i, h in enumerate(shares):
+        sub = [r for r in rows if r["swap_share"] == h]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["vs_constant"]["lo"] for r in sub], [r["vs_constant"]["hi"] for r in sub], color=SERIES4[i], alpha=0.2, lw=0)
+        ax.plot(c, [r["vs_constant"]["diff"] for r in sub], color=SERIES4[i], lw=2, label=f"Swap {h:.0%} of floating")
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.1f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"Change in P(max L > {x:.1f}x) vs constant rate", color=INK_2)
+    ax.set_title("Vasicek floating rate vs the Tier 2 constant rate, 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    for i, h in enumerate(s for s in shares if s > 0):
+        sub = [r for r in rows if r["swap_share"] == h]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["extra_interest_per_year"]["lo"] for r in sub], [r["extra_interest_per_year"]["hi"] for r in sub], color=SERIES4[i + 1], alpha=0.2, lw=0)
+        ax.plot(c, [r["extra_interest_per_year"]["mean"] for r in sub], color=SERIES4[i + 1], lw=2, label=f"Swap {h:.0%} of floating")
+    ax.axhline(0, color=INK_2, lw=1)
+    _capex_axis(ax, guidance)
+    ax.set_ylabel("Extra interest vs unswapped, SAR m per year", color=INK_2)
+    ax.set_title("Expected cost of the swap under P, 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    _finish(fig, path)
+
+
+def frontier_figure(front, limits, guidance, path):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), facecolor=SURFACE)
+    unswapped = [r for r in front if r["swap"] == 0]
+    y = np.arange(len(unswapped))
+    for ax, name, title in ((axes[0], "gbm", "GBM prices"), (axes[1], "ou", "OU prices, raw phi")):
+        _style(ax)
+        for i, lim in enumerate(sorted(limits, reverse=True)):
+            vals = [(r[f"{name}_{lim}"] or 0) / 1e3 for r in unswapped]
+            ax.barh(y, vals, height=0.62, color=SERIES4[3 - i], label=f"P(breach) <= {lim:.0%}")
+        ax.axvline(guidance / 1e3, color=INK, ls="--", lw=1.2)
+        ax.set_yticks(y, [r["config"].replace(", swap 0%", "") for r in unswapped] if ax is axes[0] else [""] * len(y), fontsize=8)
+        ax.invert_yaxis()
+        ax.set_xlabel("Largest flat capex meeting the limit, SAR bn a year", color=INK_2)
+        ax.set_title(title, loc="left", color=INK, fontsize=11)
+    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    _finish(fig, path)

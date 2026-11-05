@@ -264,3 +264,28 @@ on_dis_means,"1,3,6",months,,ANALYST,,2026-11-04,,Mean outage duration; scenario
 on_dis_haircuts,"0.25,0.5",,,ANALYST,,2026-11-04,,Share of volume lost during an outage; scenario grid
 on_dis_laws,"exponential,triangular",,,ANALYST,,2026-11-04,,Duration laws
 on_dis_max_events,30,,,ANALYST,,2026-11-04,,Events pre-drawn per path; a test confirms this is enough at the largest lambda
+on_vas_start_date,2018-04-01,date,,ANALYST,,2026-11-04,,First full SOFR month
+on_vas_end_date,2026-10-01,date,,ANALYST,,2026-11-04,,Last full month; November 2026 is a partial month
+on_vas_start_month,2025-12-01,date,,ANALYST,,2026-11-04,,Rate state at the 31-Dec-25 balance date
+on_vas_percent_units,100,,,ANALYST,,2026-11-04,,FRED quotes rates in percent
+on_vas_swap_shares,"0,0.25,0.5",,,ANALYST,,2026-11-04,,Share of floating debt swapped to fixed
+on_vas_swap_tenor,5,years,,ANALYST,,2026-11-04,,Swap tenor
+on_opt_n_paths,100000,paths,,ANALYST,,2026-11-04,,Paths for policy selection and the frontier; more than Tier 2 because the limit is in the tail
+on_opt_hedges,"0,0.5,0.75",,,ANALYST,,2026-11-04,,Config grid: hedge ratio
+on_opt_triggers,"none,2.25,2",x,,ANALYST,,2026-11-04,,"Config grid: deferral trigger, matched by position with fraction"
+on_opt_fractions,"0,0.3,0.5",,,ANALYST,,2026-11-04,,"Config grid: deferred fraction, matched by position with trigger"
+on_opt_swaps,"0,0.5",,,ANALYST,,2026-11-04,,Config grid: swap share
+on_opt_roic,0.1,,,ANALYST,,2026-11-04,,Return on deferred capex in the search; mid-grid assumption
+on_opt_limit,0.05,,,ANALYST,,2026-11-04,,Queue constraint on P(max L > 3.0)
+on_opt_limits_sensitivity,"0.05,0.1",,,ANALYST,,2026-11-04,,"Frontier limits; 5% is the constraint, 10% is shown for comparison"
+on_opt_alpha,0.05,,,ANALYST,,2026-11-04,,Selection error
+on_opt_delta_pts,1,pts,,ANALYST,,2026-11-04,,"Practical significance: 1 percentage point of breach, or 1 percent of FY25 EBITDA a year of cost"
+on_opt_points_per_unit,100,,,ANALYST,,2026-11-04,,Percent per unit
+on_opt_subset_n0,10,reps,,ANALYST,,2026-11-04,,First-stage reps for subset selection
+on_opt_subset_step,10,reps,,ANALYST,,2026-11-04,,Reps added per stage
+on_opt_subset_max,2000,reps,,ANALYST,,2026-11-04,,Cap on subset reps
+on_opt_kn_n0_cost,50,reps,,ANALYST,,2026-11-04,,KN first stage for cost outputs
+on_opt_kn_n0_breach,1000,reps,,ANALYST,,2026-11-04,,KN first stage for breach flags: a small sample can show zero variance for a rare event
+on_opt_tol,25,SAR m,,ANALYST,,2026-11-04,,Bisection tolerance for the frontier
+on_opt_edge_n_paths,1000000,paths,,ANALYST,,2026-11-04,,"Large-sample check of no-policy breach at zero capex, which sits on the 5% limit"
+on_opt_edge_runs,2,,,ANALYST,,2026-11-04,,Independent large-sample runs

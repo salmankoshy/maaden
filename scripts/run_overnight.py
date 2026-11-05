@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, overnight_plots as op, policy_sim, tail  # noqa: E402
+from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
@@ -288,9 +288,156 @@ def q10_disruption():
     op.disruption_figure(rows, inp["capex_guidance"], x, FIG / "q10_disruption.png")
 
 
+def rate_world(a, inp, model, n_paths, seed):
+    """SOFR-fitted Vasicek annual average rates, antithetic in the pair layout of make_paths, independent of prices."""
+    pct = a.num("on_vas_percent_units")
+    start, end = a.str("on_vas_start_date"), a.str("on_vas_end_date")
+    sofr = rates.load_monthly("sofr_daily.csv", pct).loc[start:end]
+    mpy, T = int(a.num("months_per_year")), len(inp["years"])
+    dt = 1 / mpy
+    fit = rates.fit_vasicek(sofr.values, dt)
+    x0 = float(sofr.loc[a.str("on_vas_start_month")])
+    half = n_paths // 2
+    z = np.random.default_rng(seed).standard_normal((half, T * mpy))
+    monthly = rates.simulate_monthly(x0, fit["kappa"], fit["theta"], fit["sigma"], np.concatenate([z, -z]), dt)
+    K = rates.par_swap_rate(x0, fit["kappa"], fit["theta"], fit["sigma"], int(a.num("on_vas_swap_tenor")))
+    return {"fit": fit, "x0": x0, "K": K, "s0": rates.base_reference(sofr, credit.FY), "s_annual": rates.annual_average(monthly, mpy),
+            "floating": 1 - a.num("fixed_rate_share", "31-Dec-25"), "share_below_zero": float((monthly < 0).any(axis=1).mean())}
+
+
+def q11_rates():
+    a, inp, model, _ = ctx()
+    grid = policy_grid(a, inp)
+    x, z = inp["thresholds"]["high"], model["z"]
+    _, E = credit_mc.make_paths(inp, model)
+    w = rate_world(a, inp, model, len(E), [model["seed"], 11])
+    shares = [float(v) for v in a.list("on_vas_swap_shares")]
+    pct = a.num("on_vas_percent_units")
+    start, end = a.str("on_vas_start_date"), a.str("on_vas_end_date")
+    dff_fit = rates.fit_vasicek(rates.load_monthly("dff_daily.csv", pct).loc[start:end].values, 1 / a.num("months_per_year"))
+    paths = {h: rates.effective_rate(w["s_annual"], inp["r"], w["floating"], w["s0"], h, w["K"]) for h in shares}
+    rows = []
+    for c in grid:
+        fixed = policy_sim.simulate(E, c, inp)
+        base_flags = policy_sim.breach(fixed, x)
+        float_sim = policy_sim.simulate(E, c, inp, rate=paths[0.0])
+        float_flags = policy_sim.breach(float_sim, x)
+        for h in shares:
+            sim = policy_sim.simulate(E, c, inp, rate=paths[h])
+            flags = policy_sim.breach(sim, x)
+            extra = (sim["interest"] - float_sim["interest"]).mean(axis=1)
+            rows.append({"capex": float(c), "swap_share": h, "p": float(flags.mean()), "p_constant_rate": float(base_flags.mean()),
+                         "vs_constant": credit_mc.pair_diff_ci(flags, base_flags, z), "vs_unswapped": credit_mc.pair_diff_ci(flags, float_flags, z),
+                         "extra_interest_per_year": credit_mc.pair_ci_mean(extra, z)})
+    save_item("q11_rates", {"threshold": x, "sofr_fit": w["fit"], "dff_fit_same_window": dff_fit, "x0": w["x0"], "s0_fy25": w["s0"], "floating_share": w["floating"],
+                            "swap_rate_5y": w["K"], "share_paths_negative_rate": w["share_below_zero"], "rows": rows,
+                            "proxy_flag": "Ma'aden debt is mostly SAR (SAIBOR); SOFR is a proxy. SAR is pegged, so the two move together, but the spread is not modeled.",
+                            "history": f"SOFR {start} to {end}, above 5 years, so DFF is a comparison and not a replacement."})
+    table([{"capex": r["capex"], "swap_share": r["swap_share"], "p": r["p"], "p_constant_rate": r["p_constant_rate"], "vs_constant": r["vs_constant"]["diff"],
+            "vs_constant_lo": r["vs_constant"]["lo"], "vs_constant_hi": r["vs_constant"]["hi"], "vs_unswapped": r["vs_unswapped"]["diff"], "vs_unswapped_lo": r["vs_unswapped"]["lo"],
+            "vs_unswapped_hi": r["vs_unswapped"]["hi"], "extra_interest": r["extra_interest_per_year"]["mean"], "extra_interest_lo": r["extra_interest_per_year"]["lo"],
+            "extra_interest_hi": r["extra_interest_per_year"]["hi"]} for r in rows], "q11_rates.csv")
+    op.rates_figure(rows, inp["capex_guidance"], x, FIG / "q11_rates.png")
+
+
+def q12_optimize():
+    a, inp, model, _ = ctx()
+    grid = policy_grid(a, inp)
+    x, zc, spec = inp["thresholds"]["high"], model["z"], a
+    n = int(a.num("on_opt_n_paths"))
+    roic, lag = a.num("on_opt_roic"), int(a.num("on_defer_lag_years"))
+    alpha, pts = a.num("on_opt_alpha"), a.num("on_opt_points_per_unit")
+    delta_pts = a.num("on_opt_delta_pts")
+    fy25 = inp["ebitda"]
+    swaps = [float(v) for v in a.list("on_opt_swaps")]
+    rules = [(None if t == "none" else float(t), float(f)) for t, f in zip(a.list("on_opt_triggers"), a.list("on_opt_fractions"))]
+    cfgs = optimize.configs([float(v) for v in a.list("on_opt_hedges")], rules, swaps)
+    st = collar.strikes(a, inp, model, model["p0"][credit_mc.COMMODITIES.index("aluminum")])
+    px, cpi = load_prices(), ou.load_cpi()
+    ou_fit = ou.fit_model(a, px, cpi, "hat")
+
+    def build(n_paths, seed, model_name="gbm"):
+        Z, E = credit_mc.make_paths(inp, model, n_paths=n_paths, seed=seed)
+        P = credit_mc.simulate_prices(Z, model)
+        if model_name == "ou":
+            P = ou.simulate_prices(Z, model, ou_fit)
+            E = credit_mc.group_ebitda(P, model)
+        rw = rate_world(a, inp, model, n_paths, [seed, 12])
+        return optimize.world(E, P, rw["s_annual"], model, st["floor_ratio"], st["call_ratio"], inp, rw["floating"], rw["s0"], rw["K"], swaps)
+
+    main_seed, fresh_seed, double_seed = model["seed"] + 1000, model["seed"] + 2000, model["seed"] + 3000
+    w = build(n, main_seed)
+    limits = [float(v) for v in a.list("on_opt_limits_sensitivity")]
+    selection = []
+    for c in grid:
+        cis = [credit_mc.pair_ci(policy_sim.breach(optimize.run(w, cfg, c, inp, roic, lag), x), zc) for cfg in cfgs]
+        ps, ucb = np.array([v["p"] for v in cis]), np.array([v["hi"] for v in cis])
+        flags = np.column_stack([optimize.pair_means(policy_sim.breach(optimize.run(w, cfg, c, inp, roic, lag), x).astype(float)) for cfg in cfgs])
+        costs, parts = zip(*[optimize.path_cost(w, cfg, c, inp, roic, lag) for cfg in cfgs])
+        Y = np.column_stack([optimize.pair_means(v) for v in costs]) * pts / fy25
+        kn_breach = optimize.kn(flags * pts, alpha, delta_pts, int(a.num("on_opt_kn_n0_breach")))
+        row = {"capex": float(c), "p": ps.tolist(), "ucb": ucb.tolist(), "cost_pct_fy25_ebitda": Y.mean(axis=0).tolist(),
+               "lowest_breach_kn": {**kn_breach, "config": optimize.label(cfgs[kn_breach["best"]]), "p": float(ps[kn_breach["best"]])}, "by_limit": {}}
+        for lim in limits:
+            feas = np.flatnonzero(ucb <= lim)
+            if not len(feas):
+                row["by_limit"][str(lim)] = {"feasible": [], "note": "no config meets the limit"}
+                continue
+            sub = Y[:, feas]
+            ss = optimize.subset(sub, alpha, int(a.num("on_opt_subset_n0")), int(a.num("on_opt_subset_step")), int(a.num("on_opt_subset_max")))
+            k_c = optimize.kn(sub, alpha, delta_pts, int(a.num("on_opt_kn_n0_cost")))
+            best = int(feas[k_c["best"]])
+            row["by_limit"][str(lim)] = {"feasible": feas.tolist(), "subset_survivors": feas[ss["survivors"]].tolist(), "subset_reps": ss["reps_used"],
+                                         "kn_survivors": feas[k_c["survivors"]].tolist(), "kn_reps": k_c["reps_used"], "kn_best": best, "kn_best_config": optimize.label(cfgs[best]),
+                                         "kn_best_p": float(ps[best]), "kn_best_cost_pct": float(Y[:, best].mean())}
+        selection.append(row)
+    fresh, doubled = build(n, fresh_seed), build(2 * n, double_seed)
+    tol, lo, hi = a.num("on_opt_tol"), a.num("on_capex_low"), a.num("on_capex_high")
+    worlds = {"gbm": w, "ou": build(n, main_seed, "ou")}
+    front = []
+    for i, cfg in enumerate(cfgs):
+        row = {"config_id": i, "config": optimize.label(cfg), **{k: cfg[k] for k in ("hedge", "trigger", "defer", "swap")}}
+        for name, wd in worlds.items():
+            for lim in limits:
+                row[f"{name}_{lim}"] = optimize.frontier(lambda c: optimize.breach_ucb(wd, cfg, c, inp, roic, lag, x, zc), lo, hi, lim, tol)
+        star = row["gbm_" + str(a.num("on_opt_limit"))]
+        if star is None:
+            row["validation"] = None
+        else:
+            flags = policy_sim.breach(optimize.run(fresh, cfg, star, inp, roic, lag), x)
+            star2 = optimize.frontier(lambda c: optimize.breach_ucb(doubled, cfg, c, inp, roic, lag, x, zc), lo, hi, a.num("on_opt_limit"), tol)
+            row["validation"] = {"fresh_stream": credit_mc.pair_ci(flags, zc), "s_star_at_2n": star2, "n": n}
+        front.append(row)
+    p0_rows = [{"config": optimize.label(cfg), **credit_mc.pair_ci(policy_sim.breach(optimize.run(fresh, cfg, lo, inp, roic, lag), x), zc)} for cfg in cfgs]
+    edge = []
+    del fresh, doubled, worlds
+    for run in range(int(a.num("on_opt_edge_runs"))):
+        seed = model["seed"] + 4000 + run
+        _, E = credit_mc.make_paths(inp, model, n_paths=int(a.num("on_opt_edge_n_paths")), seed=seed)
+        rw = rate_world(a, inp, model, len(E), [seed, 12])
+        rate = rates.effective_rate(rw["s_annual"], inp["r"], rw["floating"], rw["s0"], 0.0, rw["K"])
+        edge.append({"seed": seed, "n": len(E), "constant_rate": credit_mc.pair_ci((credit.waterfall(E, lo, inp)["L"] > x).any(axis=1), zc),
+                     "vasicek": credit_mc.pair_ci(policy_sim.breach(policy_sim.simulate(E, lo, inp, rate=rate), x), zc)})
+        del E, rw, rate
+    attribution = {}
+    for i, name in enumerate(["none"] + list(credit_mc.COMMODITIES)):
+        sig = model["sigma"].copy()
+        if name != "none":
+            sig[i - 1] = 0.0
+        _, E = credit_mc.make_paths(inp, model, n_paths=n, seed=main_seed, sigma=sig)
+        attribution["all_volatile" if name == "none" else f"{name}_sigma_zero"] = credit_mc.pair_ci((credit.waterfall(E, lo, inp)["L"] > x).any(axis=1), zc)
+    save_item("q12_optimize", {"rule": "s* = max capex with UCB95[p_hat(s)] <= p_max (plan section 4); feasibility in selection uses the same UCB",
+                               "zero_capex_no_policy_large_sample": edge, "zero_capex_breach_by_volatility_source": attribution, "threshold": x, "limit": a.num("on_opt_limit"), "limits_shown": limits, "alpha": alpha, "delta_pts": delta_pts, "n_paths": n, "roic": roic,
+                               "configs": [{**c, "label": optimize.label(c)} for c in cfgs], "selection": selection, "frontier": front, "breach_at_zero_capex_fresh": p0_rows,
+                               "formula_source": "Kim and Nelson (2001) standard formulas; not checked against L15, which is not in the repo.",
+                               "cost_note": "Hedge cost under zero-drift P is zero by construction, so hedging looks free apart from noise. No fees, margin or credit charge."})
+    table([{k: v for k, v in r.items() if k != "validation"} | ({"fresh_p": r["validation"]["fresh_stream"]["p"], "fresh_lo": r["validation"]["fresh_stream"]["lo"], "fresh_hi": r["validation"]["fresh_stream"]["hi"], "s_star_2n": r["validation"]["s_star_at_2n"]} if r["validation"] else {}) for r in front], "q12_frontier.csv")
+    op.frontier_figure(front, limits, inp["capex_guidance"], FIG / "q12_frontier.png")
+
+
 ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou),
          ("q6_backtest", q6_backtest), ("q7_collar", q7_collar), ("q8_asian", q8_asian), ("q9_deferral", q9_deferral),
-         ("q10_disruption", q10_disruption)]
+         ("q10_disruption", q10_disruption), ("q11_rates", q11_rates), ("q12_optimize", q12_optimize)]
 
 
 def main():
