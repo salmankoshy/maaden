@@ -75,6 +75,16 @@ ANALYST_PARAMS = [
     ("on_asian_months", "12", "", "", "Asian monitoring dates"),
     ("on_asian_price_n", "200000", "paths", "", "Asian pricing MC paths"),
     ("on_asian_strike_n", "50000", "paths", "", "Frozen draws for the Asian zero-cost strike"),
+    ("on_policy_capex_step", "2000", "SAR m", "", "Capex grid step for policy items, coarser than the 500 of the single-policy items"),
+    ("on_defer_triggers", "2,2.25,2.5", "x", "", "Deferral triggers; grid, not a forecast"),
+    ("on_defer_fractions", "0.2,0.3,0.5", "", "", "Deferred share of planned capex; grid, not a forecast"),
+    ("on_defer_roics", "0,0.05,0.1,0.15", "", "", "Return on deferred capex; grid, not a forecast"),
+    ("on_defer_lag_years", "2", "years", "", "Deferred capex would have earned from this many years after planned spend"),
+    ("on_dis_lambdas", "0,0.1,0.25,0.5", "per year", "", "Outage rate; scenario grid"),
+    ("on_dis_means", "1,3,6", "months", "", "Mean outage duration; scenario grid"),
+    ("on_dis_haircuts", "0.25,0.5", "", "", "Share of volume lost during an outage; scenario grid"),
+    ("on_dis_laws", "exponential,triangular", "", "", "Duration laws"),
+    ("on_dis_max_events", "30", "", "", "Events pre-drawn per path; a test confirms this is enough at the largest lambda"),
 ]
 
 

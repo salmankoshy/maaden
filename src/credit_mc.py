@@ -89,6 +89,14 @@ def pair_ci(flags, z):
             "hits": int(b.sum()), "n": len(b)}
 
 
+def pair_ci_mean(values, z):
+    """Mean of a path value with a CI from antithetic pair means. Paths i and i + n/2 are the pairs."""
+    half = len(values) // 2
+    pairs = 0.5 * (values[:half] + values[half:])
+    mean, se = float(pairs.mean()), float(pairs.std(ddof=1) / np.sqrt(half))
+    return {"mean": mean, "se": se, "lo": mean - z * se, "hi": mean + z * se}
+
+
 def pair_diff_ci(a, b, z):
     """Mean of a - b on common draws, CI from antithetic pair means of the difference. Not clipped."""
     d = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)

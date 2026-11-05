@@ -203,3 +203,65 @@ def collar_figure(out, guidance, label, tag, path):
     ax.set_title("Expected collar legs (zero-drift P)", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
+
+
+def deferral_figure(rows, guidance, x, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    ax = axes[0]
+    _style(ax)
+    tr = sorted({r["trigger"] for r in rows})[1]
+    roic = sorted({r["roic"] for r in rows})[2]
+    for i, f in enumerate(sorted({r["defer"] for r in rows})):
+        sub = [r for r in rows if r["trigger"] == tr and r["roic"] == roic and r["defer"] == f]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["lo"] for r in sub], [r["hi"] for r in sub], color=SERIES4[i], alpha=0.2, lw=0)
+        ax.plot(c, [r["diff"] for r in sub], color=SERIES4[i], lw=2, label=f"Defer {f:.0%}")
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.0f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"Change in P(max L > {x:.1f}x) vs no policy", color=INK_2)
+    ax.set_title(f"Trigger {tr:.2f}x, ROIC {roic:.0%}, 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    caps = sorted({r["capex"] for r in rows})
+    near = min(caps, key=lambda c: abs(c - guidance))
+    for i, ro in enumerate(sorted({r["roic"] for r in rows})):
+        sub = [r for r in rows if r["capex"] == near and r["roic"] == ro]
+        ax.scatter([r["ebitda_forgone_per_year"]["mean"] for r in sub], [100 * r["diff"] for r in sub], s=42, color=SERIES4[i], edgecolor=SURFACE, label=f"ROIC {ro:.0%}")
+    ax.set_xlabel("Expected EBITDA forgone, SAR m per year", color=INK_2)
+    ax.set_ylabel("Change in breach probability, pts", color=INK_2)
+    ax.set_title(f"Trade-off across rules, capex {near / 1e3:.0f}bn held flat (assumption)", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    _finish(fig, path)
+
+
+def disruption_figure(rows, guidance, x, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    ax = axes[0]
+    _style(ax)
+    for i, lam in enumerate(sorted({r["lambda"] for r in rows if r["lambda"] > 0})):
+        sub = [r for r in rows if r["lambda"] == lam and r["mean_months"] == 3 and r["haircut"] == 0.5 and r["law"] == "exponential"]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["lo"] for r in sub], [r["hi"] for r in sub], color=SERIES4[i], alpha=0.2, lw=0)
+        ax.plot(c, [r["diff"] for r in sub], color=SERIES4[i], lw=2, label=f"{lam:g} outages a year")
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.0f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"Change in P(max L > {x:.1f}x) vs no outages", color=INK_2)
+    ax.set_title("Mean 3 months, haircut 50%, exponential, 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    for i, law in enumerate(("exponential", "triangular")):
+        sub = [r for r in rows if r["lambda"] == 0.5 and r["mean_months"] == 6 and r["haircut"] == 0.5 and r["law"] == law]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["lo"] for r in sub], [r["hi"] for r in sub], color=SERIES4[i], alpha=0.2, lw=0)
+        ax.plot(c, [r["diff"] for r in sub], color=SERIES4[i], lw=2, label=law.capitalize())
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.0f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_ylabel("Change vs no outages", color=INK_2)
+    ax.set_title("Duration law, 0.5 a year, mean 6 months, haircut 50%", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    _finish(fig, path)

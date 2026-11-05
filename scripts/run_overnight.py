@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import backtest, collar, corporate, credit, credit_mc, importance, options, ou, overnight_plots as op, tail  # noqa: E402
+from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, overnight_plots as op, policy_sim, tail  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
@@ -227,8 +227,70 @@ def q8_asian():
     op.collar_figure({"gbm": {"rows": rows, "pnl": pnl}, "ratios": ratios, "threshold": x}, inp["capex_guidance"], "Asian collar", "q8", FIG / "q8_asian.png")
 
 
+def policy_grid(a, inp):
+    return credit_mc._grid(a, "on_capex_low", "on_capex_high", "on_policy_capex_step")
+
+
+def q9_deferral():
+    a, inp, model, _ = ctx()
+    grid = policy_grid(a, inp)
+    x, z = inp["thresholds"]["high"], model["z"]
+    _, E = credit_mc.make_paths(inp, model)
+    lag = int(a.num("on_defer_lag_years"))
+    rows = []
+    for c in grid:
+        base = policy_sim.breach(policy_sim.simulate(E, c, inp), x)
+        for tr in a.list("on_defer_triggers"):
+            for f in a.list("on_defer_fractions"):
+                for roic in a.list("on_defer_roics"):
+                    sim = policy_sim.simulate(E, c, inp, trigger=float(tr), defer=float(f), roic=float(roic), lag=lag)
+                    flags = policy_sim.breach(sim, x)
+                    forgone = sim["ebitda_forgone"].mean(axis=1)
+                    rows.append({"capex": float(c), "trigger": float(tr), "defer": float(f), "roic": float(roic), "p": float(flags.mean()),
+                                 "base_p": float(base.mean()), **credit_mc.pair_diff_ci(flags, base, z),
+                                 "ebitda_forgone_per_year": credit_mc.pair_ci_mean(forgone, z),
+                                 "mean_backlog_2030": float(sim["backlog"][:, -1].mean()),
+                                 "share_paths_backlog_2030": float((sim["backlog"][:, -1] > 0).mean())})
+    save_item("q9_deferral", {"threshold": x, "lag_years": lag, "rows": rows,
+                              "caveat": "Backlog unspent at 2030 flatters 2030 debt; the mean is reported per row."})
+    table([{k: (v if not isinstance(v, dict) else v["mean"]) for k, v in r.items()} for r in rows], "q9_deferral.csv")
+    op.deferral_figure(rows, inp["capex_guidance"], x, FIG / "q9_deferral.png")
+
+
+def q10_disruption():
+    a, inp, model, _ = ctx()
+    grid = policy_grid(a, inp)
+    x, z = inp["thresholds"]["high"], model["z"]
+    Z, E = credit_mc.make_paths(inp, model)
+    P = credit_mc.simulate_prices(Z, model)
+    T, mpy = len(inp["years"]), a.num("months_per_year")
+    drawn = disruption.predraw(len(P), int(a.num("on_dis_max_events")), np.random.default_rng([model["seed"], 10]))
+    base = {float(c): (credit.waterfall(E, c, inp)["L"] > x).any(axis=1) for c in grid}
+    rows, counts = [], []
+    for lam in (float(v) for v in a.list("on_dis_lambdas")):
+        means = [float(v) for v in a.list("on_dis_means")] if lam > 0 else [float(a.list("on_dis_means")[0])]
+        hairs = [float(v) for v in a.list("on_dis_haircuts")] if lam > 0 else [float(a.list("on_dis_haircuts")[0])]
+        laws = a.list("on_dis_laws") if lam > 0 else [a.list("on_dis_laws")[0]]
+        if lam > 0:
+            n = disruption.event_count(disruption.arrival_years(drawn["aluminum"]["gaps"], lam), T)
+            counts.append({"lambda": lam, "mean_events": float(n.mean()), "se": float(n.std(ddof=1) / np.sqrt(len(n))), "lambda_T": lam * T})
+        for m in means:
+            for law in laws:
+                for h in hairs:
+                    lost = disruption.lost_ebitda(P, model, drawn, lam, m, law, h, T, mpy)
+                    for c in grid:
+                        flags = (credit.waterfall(E - lost, c, inp)["L"] > x).any(axis=1)
+                        rows.append({"capex": float(c), "lambda": lam, "mean_months": m, "law": law, "haircut": h, "p": float(flags.mean()),
+                                     **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean())})
+    save_item("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "citations": "historical event citations TODO (Salman)",
+                                 "basis": "Revenue lost at realized price, costs fixed. Grid is scenario, not a calibrated frequency."})
+    table(rows, "q10_disruption.csv")
+    op.disruption_figure(rows, inp["capex_guidance"], x, FIG / "q10_disruption.png")
+
+
 ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou),
-         ("q6_backtest", q6_backtest), ("q7_collar", q7_collar), ("q8_asian", q8_asian)]
+         ("q6_backtest", q6_backtest), ("q7_collar", q7_collar), ("q8_asian", q8_asian), ("q9_deferral", q9_deferral),
+         ("q10_disruption", q10_disruption)]
 
 
 def main():
