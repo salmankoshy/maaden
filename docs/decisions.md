@@ -177,3 +177,12 @@ Alumina explains only part of the v0.1 back-test miss. The FY25 gap is 1,631 SAR
 ## 28. Overnight queue: how heavy results are stored
 
 `scripts/run_all.py --full` runs `scripts/run_overnight.py`, which writes one file per item to `results/overnight/`. The normal run reads those files and merges them into `results/credit.json` under the key `overnight`, so `pytest` stays fast and the numbers do not change between runs. Key paths in the docs read `overnight.<item>.<field>`.
+
+## 29. Tail metrics (Q2)
+
+- Grid: capex 0 to 22,000 in steps of 500, so the low-capex tail is visible. Guidance is one point on the grid, not a forecast.
+- Quantiles are order statistics, because leverage can be +inf and interpolation breaks on it.
+- ES of L_2030 is infinite at every capex level on the grid, since about 2% of paths have EBITDA_2030 <= 0 and those sit inside the worst 5%. That is the honest value, and it is reported. Two finite versions sit beside it: L_2030 capped at `on_tail_cap_x`, where the cap sets the answer to a large degree; and net debt 2030 / FY25 EBITDA, which fixes the denominator and so measures debt alone.
+- Covenant level q95 is the leverage limit that would be breached with only 5% probability: a covenant would need to sit there for the path to pass 95% of the time. Not a statement about Ma'aden's real covenants.
+- Reverse stress: uniform multiplier (1 - h) on every year's EBITDA. Reported for the flat FY25 EBITDA and per path. "By 2030" means max over the years, so at zero capex the first year binds; this has a closed form that the test checks.
+- CIs: order-statistic binomial for quantiles, pair bootstrap for capped ES. Both are approximate.

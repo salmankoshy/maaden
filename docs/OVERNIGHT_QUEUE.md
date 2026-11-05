@@ -41,7 +41,7 @@ Q16 FINAL_OVERNIGHT_REPORT.md: for each Q item, what was built, the commit hash,
 ## Status (added by the agent; the queue text above is verbatim)
 
 - [x] Q1
-- [ ] Q2
+- [x] Q2
 - [ ] Q3
 - [ ] Q4
 - [ ] Q5
