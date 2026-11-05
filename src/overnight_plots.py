@@ -134,3 +134,38 @@ def ou_figure(rows, xs, curve, guidance, x, path):
     ax.set_title(f"Breach curve, capex {guidance / 1e3:.1f}bn held flat (assumption)", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
+
+
+def backtest_figures(overall, fans, target, path_cov, path_fan):
+    fig, ax = plt.subplots(figsize=(9, 4.4), facecolor=SURFACE)
+    _style(ax)
+    names = list(overall)
+    models = [("gbm", "GBM"), ("ou_raw", "OU, raw phi"), ("ou_kendall", "OU, Kendall phi")]
+    w = 0.26
+    for i, (m, label) in enumerate(models):
+        xs = np.arange(len(names)) + (i - 1) * w
+        vals = [overall[c]["full"][m] for c in names]
+        ax.bar(xs, [v["coverage"] for v in vals], width=w - 0.03, color=SERIES4[i], label=label,
+               yerr=[v["coverage"] - v["lo"] for v in vals], ecolor=INK_2, capsize=3)
+    ax.axhline(target, color=INK, ls="--", lw=1.2)
+    ax.text(len(names) - 0.5, target, f" {target:.0%} target", va="bottom", ha="right", fontsize=9, color=INK)
+    ax.set_xticks(np.arange(len(names)), names)
+    ax.set_ylim(0, 1)
+    _pct(ax)
+    ax.set_ylabel("Share of realized prices inside P5-P95", color=INK_2)
+    ax.set_title("12-month-ahead coverage, rolling 10-year fits (95% CI, Newey-West)", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9, loc="lower right")
+    _finish(fig, path_cov)
+    fig, axes = plt.subplots(1, len(fans), figsize=(12, 4.2), facecolor=SURFACE)
+    for ax, (c, f) in zip(axes, fans.items()):
+        _style(ax)
+        t = np.arange(len(f["actual"]))
+        ax.fill_between(t, f["gbm_lo"], f["gbm_hi"], color=SERIES4[0], alpha=0.2, lw=0, label="GBM P5-P95")
+        ax.plot(t, f["ou_lo"], color=SERIES4[1], lw=1.5, ls="--", label="OU P5-P95")
+        ax.plot(t, f["ou_hi"], color=SERIES4[1], lw=1.5, ls="--")
+        ax.plot(t, f["actual"], color=INK, lw=2, label="Actual")
+        ax.set_xticks(t[::12], f["dates"][::12])
+        ax.set_title(f"{c}: fit on pre-2020 only", loc="left", color=INK, fontsize=10)
+        ax.set_ylabel("USD per unit", color=INK_2)
+    axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+    _finish(fig, path_fan)

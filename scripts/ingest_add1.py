@@ -60,6 +60,15 @@ ANALYST_PARAMS = [
     ("on_is_x_alt", "5", "x", "", "Higher level at which crude p < 5% at zero capex"),
     ("on_ou_n_boot", "1000", "", "", "Bootstrap draws for the half-life CI"),
     ("on_ci_tail", "0.025", "", "", "Lower tail for percentile CIs (95%)"),
+    ("on_bt_start", "1990-01-01", "date", "", "Backtest data start; first origin is 10 years later, after the gold fixed-price era"),
+    ("on_bt_window_months", "120", "months", "", "Trailing fit window"),
+    ("on_bt_horizon", "12", "months", "", "Forecast horizon"),
+    ("on_bt_n_sims", "2000", "draws", "", "Simulation draws per forecast; the same draws for every origin"),
+    ("on_bt_low", "0.05", "", "", "Band lower quantile"),
+    ("on_bt_high", "0.95", "", "", "Band upper quantile"),
+    ("on_bt_stress_fit_end", "2019-12-01", "date", "", "Last month used for the 2020-22 fit"),
+    ("on_bt_stress_end", "2022-12-01", "date", "", "Last month of the 2020-22 window"),
+    ("on_bt_recent_start", "2010-01-01", "date", "", "Sub-sample start for coverage"),
 ]
 
 

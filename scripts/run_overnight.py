@@ -8,8 +8,8 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import corporate, credit, credit_mc, importance, ou, overnight_plots as op, tail  # noqa: E402
-from src.inputs import Assumptions, load_prices  # noqa: E402
+from src import backtest, corporate, credit, credit_mc, importance, ou, overnight_plots as op, tail  # noqa: E402
+from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
 RES = ROOT / "results"
@@ -122,7 +122,46 @@ def q5_ou():
     op.ou_figure(rows, xs, curve, inp["capex_guidance"], x, FIG / "q5_ou_vs_gbm.png")
 
 
-ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou)]
+def q6_backtest():
+    a, inp, model, _ = ctx()
+    px, cpi = load_prices(), ou.load_cpi()
+    window, h = int(a.num("on_bt_window_months")), int(a.num("on_bt_horizon"))
+    low, high, zc = a.num("on_bt_low"), a.num("on_bt_high"), model["z"]
+    z = np.random.default_rng([model["seed"], 6]).standard_normal(int(a.num("on_bt_n_sims")))
+    data = px.loc[a.str("on_bt_start"):, credit_mc.COMMODITIES].dropna()
+    real = ou.real_log_prices(data, cpi, credit.FY)
+    data = data.loc[real.index]
+    recent = np.datetime64(a.str("on_bt_recent_start"))
+    rows, overall = [], {}
+    for c in credit_mc.COMMODITIES:
+        origins, hits = backtest.rolling(data[c].values, real[c].values, window, h, z, low, high)
+        dates = data.index.values[origins]
+        full = backtest.coverage_summary(hits, zc, h - 1)
+        sub = backtest.coverage_summary({k: v[dates >= recent] for k, v in hits.items()}, zc, h - 1)
+        overall[c] = {"first_origin": str(dates[0])[:10], "last_origin": str(dates[-1])[:10], "full": full, "since_2010": sub}
+        for sample, res in (("full", full), ("since_2010", sub)):
+            for m, r in res.items():
+                rows.append({"commodity": c, "sample": sample, "model": m, **r})
+    fit_end, stress_end = a.str("on_bt_stress_fit_end"), a.str("on_bt_stress_end")
+    fans = {}
+    idx_fit = data.index.get_loc(np.datetime64(fit_end))
+    fut = data.loc[fit_end:stress_end].iloc[1:]
+    base_cpi = ou.fill_cpi_gaps(cpi)
+    defl = (base_cpi.reindex(fut.index) / base_cpi.loc[period_months(credit.FY)].mean()).values
+    for c in credit_mc.COMMODITIES:
+        f = backtest.fan(data[c].values[idx_fit - window:idx_fit + 1], real[c].values[idx_fit - window:idx_fit + 1], defl, len(fut), z, low, high)
+        act = fut[c].values
+        hit = lambda lo, hi: float(((act >= np.array(lo)) & (act <= np.array(hi))).mean())
+        fans[c] = {**f, "actual": act.tolist(), "dates": [str(d)[:7] for d in fut.index.values],
+                   "share_months_inside_gbm": hit(f["gbm_lo"], f["gbm_hi"]), "share_months_inside_ou": hit(f["ou_lo"], f["ou_hi"])}
+    save_item("q6_backtest", {"target_coverage": high - low, "window_months": window, "horizon_months": h, "rolling": overall,
+                              "fit_on_pre_2020": fans, "newey_west_lags": h - 1})
+    table(rows, "q6_coverage.csv")
+    op.backtest_figures(overall, fans, high - low, FIG / "q6_coverage.png", FIG / "q6_2020_22.png")
+
+
+ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou),
+         ("q6_backtest", q6_backtest)]
 
 
 def main():

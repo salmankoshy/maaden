@@ -194,3 +194,17 @@ Each annual gap is the sum of four draws with replacement from the five quarterl
 ## 31. Importance sampling (Q4)
 
 The queue asks for a capex point with crude p < 5% for P(max L > 3.0). None exists on this model: p is about 5.1% at zero capex and rises from there, so the condition cannot be met at x = 3.0. The method is run at capex 0 to 4,000 at x = 3.0 anyway, and at capex 0 with x = 5.0 (about 4%), which does meet it. The shift is one-step cross-entropy: the mean of the standard normals on breaching pilot paths, from a separate stream. IS paths are iid, not antithetic, and crude is iid at the same n, so the SE ratio isolates the IS effect. The shift is fixed before the IS run, so the estimator is unbiased. The event is broad (many ways to breach across 15 shocks), so one mean shift can only capture part of it, and the gain here is modest compared with a single sharp tail.
+
+## 32. OU alternative price model (Q5)
+
+- Data: CPIAUCSL from FRED, committed as `inputs/cpi_monthly.csv`; `scripts/fetch_fred.py` fetches by hand and `run_all.py` never does. The source has no value for October 2025 (no data published), so that one month is log-linearly interpolated. CPI ends in September 2026, so the real series stops there, one month before the price anchor; no extrapolation.
+- Real money: prices are in FY25 money. The model applies no inflation, because the inflation row is a PLACEHOLDER and is not read. Costs are flat too, so real prices against flat costs are consistent.
+- Fit: AR(1) on monthly log real prices, same window as Tier 2. Kendall correction phi_c = phi_hat + (1 + 3 phi_hat)/n. Both are carried, because the correction moves half-lives a lot and neither is clearly right: Kendall is the less biased, but the bias formula is approximate near 1.
+- Gold has phi >= 1 under both, so it falls back to a real zero-drift GBM at its own sigma. A mean-reverting fit there would be an assumption the data does not support.
+- This revises section 25, which tested nominal prices. On real prices ADF rejects a unit root for aluminium (p = 0.006), is borderline for DAP (p = 0.07), and does not reject for gold (p = 0.94). Half-life CIs are very wide: aluminium 6 to 170 months, DAP 6 months to none. The verdict there stands for gold only; for aluminium the data favours mean reversion in real terms.
+- Same standard normals as GBM (CRN), with correlation from AR(1) residuals. Differences are paired.
+- Model risk is large: at zero capex P(max L > 3.0) is about 5.2% under GBM and under 1% under OU, and the curves cross at high capex, because OU has less upside. Part of the OU effect is level: DAP's fitted theta is below the FY25 average. No model is selected here; both are reported.
+
+## 33. Rolling-origin backtest (Q6)
+
+Origins are monthly from 10 years after the data start, 1990-01, which avoids the gold fixed-price era; each refit uses the trailing 120 months. GBM forecasts nominal price with zero drift, as in Tier 2. OU forecasts real log price and is scored against realized real price, using CPI that would not have been known at the origin date, so it is slightly favoured. Bands come from 2,000 draws, reused at every origin. 12-month hits overlap, so CIs use Newey-West with 11 lags; a plain CI would be far too narrow. The 2020-22 fan uses one fit ending December 2019 with no refit, and uses Kendall-corrected phi for OU; for its nominal comparison it deflates with realized CPI.
