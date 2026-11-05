@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_xlsx, plots  # noqa: E402
+from src import credit, credit_mc, credit_xlsx, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import clean, git_hash  # noqa: E402
 
@@ -30,6 +30,7 @@ def waterfall_table(inp, capex):
 
 def build():
     inp = credit.load_inputs()
+    table = credit.breakeven_table(inp)
     return {
         "git_hash": git_hash(),
         "base": {"balance_sheet": credit.BS, "ebitda_period": credit.FY, "ebitda": inp["ebitda"],
@@ -40,9 +41,21 @@ def build():
                  "shock_bp": inp["shock_bp"]},
         "metrics": credit.metrics(inp),
         "maturities": credit.maturity_table(inp),
-        "breakeven": credit.breakeven_table(inp),
+        "breakeven": table,
         "waterfall_at_guidance": waterfall_table(inp, inp["capex_guidance"]),
+        "stochastic": credit_mc.results(inp, table),
     }
+
+
+def flat_mc(row):
+    """Flatten nested CI dicts into one CSV row."""
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, dict):
+            out.update(flat_mc({f"{k}_{k2}": v2 for k2, v2 in v.items()}))
+        else:
+            out[k] = v
+    return out
 
 
 def write_outputs(out):
@@ -53,6 +66,10 @@ def write_outputs(out):
     write_csv(out["breakeven"], "credit_breakeven.csv")
     write_csv(out["maturities"], "credit_maturities.csv")
     write_csv(out["waterfall_at_guidance"], "credit_waterfall_guidance.csv")
+    mc = out["stochastic"]
+    write_csv([flat_mc(r) for r in mc["capex_grid"]], "credit_mc_capex_grid.csv")
+    write_csv([{k: v for k, v in r.items() if k != "n"} for r in mc["breach_curve"]["rows"]], "credit_mc_breach_curve.csv")
+    write_csv([flat_mc(r) for r in mc["headline"]], "credit_mc_headline.csv")
     with open(RES / "credit.json", "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(clean(out), indent=2, sort_keys=True) + "\n")
 
@@ -75,7 +92,13 @@ def main():
     out = build()
     write_outputs(out)
     credit_xlsx.build(RES / "maaden_credit_model.xlsx", credit.load_inputs(), out["breakeven"])
-    breakeven_chart(credit.load_inputs(), out["breakeven"])
+    inp = credit.load_inputs()
+    breakeven_chart(inp, out["breakeven"])
+    mc = out["stochastic"]
+    plots.credit_mc_breach(mc["capex_grid"], inp["thresholds"], inp["capex_guidance"], mc["n_paths"],
+                           RES / "figures" / "credit_mc_breach_vs_capex.png")
+    plots.credit_mc_curve(mc["breach_curve"]["rows"], mc["breach_curve"]["label"], sorted(inp["thresholds"].values()),
+                          RES / "figures" / "credit_mc_breach_curve.png")
     print(f"wrote {RES / 'credit.json'} and credit tables")
     return out
 

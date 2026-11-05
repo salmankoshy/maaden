@@ -108,3 +108,17 @@ Antithetic pairs (Z, -Z): p-hat is the mean of pair means, CI from the sample st
 ## 22. Excel model verification
 
 Formulas not machine-verified: LibreOffice is not installed on the build machine, so no spreadsheet engine recalculated the workbook. `tests/test_credit_xlsx.py` evaluates the Metrics, Waterfall and Maturities formulas with a small Python evaluator and matches `src/credit.py` within 0.01, at three capex levels. That checks logic and references, not Excel itself. The file has no cached values, so previewers show blanks until Excel opens and calculates it (full calculation on load is set).
+
+## 23. Stochastic credit core (Tier 2)
+
+- Zero-drift GBM, E[P_t] = P_0: no view on commodity direction. The log-price drift is -sigma^2/2 so the price itself has no expected change.
+- Sigma from monthly log returns, price_fit_start to price_anchor_date, annualized by sqrt(12), ddof = 1: same estimator as v0.1, so aluminium matches its 0.1590.
+- Correlation from the same monthly window, applied unchanged to annual shocks via Cholesky. This assumes annual correlation equals monthly; it is not tested.
+- Annual steps. Each year's price is one GBM step used as that year's average, which overstates the volatility of annual averages (the average of a GBM over a year varies less than its end point). Conservative; left as specified.
+- Start at the FY25 Pink Sheet average so sigma = 0 reproduces Tier 1. Prices at the anchor differ from it, so the first year's change is not centred on current prices.
+- Q = FY25 production for each segment. For aluminium this exceeds primary sales volume (section "Input notes"), so the aluminium sensitivity is on the high side. Gold is the only price driver for the BMNM segment.
+- Costs fixed: phosphate input costs (for example ammonia, sulphur) do not move with DAP, so DAP moves EBITDA one-for-one. DAP is the largest single driver.
+- EBITDA is not floored. EBITDA <= 0 gives infinite leverage, a breach. Debt can go negative on good paths and then earns interest at r; same rule as Tier 1.
+- CI: p_hat +/- 1.96 s / sqrt(n/2), s the std of antithetic pair means, clipped to [0, 1]. 1.96 is in `credit_mc_ci_z`.
+- Common random numbers: one Z array for all capex levels. With leverage increasing in capex on each path, the breach probability is monotone by construction.
+- 'Breakeven' in the headline table means the flat-EBITDA Tier 1 breakeven for that threshold.

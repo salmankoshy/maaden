@@ -24,7 +24,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 | x0.9 | 13,528 | 14,855 | 2030 | 14,571 |
 | x0.8 | 11,416 | 12,596 | 2030 | 12,325 |
 
-2026 capex guidance (SAR 15,500m) sits about 10% below the 3.0x breakeven of SAR 17,113m.
+At capex of 15,500 a year and flat EBITDA, leverage reaches 2.45x at end-2030.
 
 **Rate sensitivity.** +100 bp on the floating share costs SAR 268.7m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,817. Applied to all debt it would be 16,755.
 
@@ -51,6 +51,32 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 - FY25 balance sheet; H1-26 is pending.
 - Covenants are undisclosed. 3.0x is the top of management's target range, a management ceiling and not a covenant.
 
+### Stochastic layer (Tier 2)
+
+The same waterfall, run on 10,000 antithetic paths (seed 42) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: aluminum 0.159, dap 0.235, gold 0.123. Each commodity moves its segment's EBITDA on FY25 production with costs fixed.
+
+| Capex (SAR m a year) | Threshold | P(L_2030 > x), 95% CI | P(max L > x), 95% CI |
+|---|---|---|---|
+| 2026 guidance (15,500) | 2.5x | 56.1% [55.6, 56.6] | 62.9% [62.2, 63.5] |
+| Tier 1 breakeven (15,639) | 2.5x | 56.6% [56.1, 57.1] | 63.3% [62.6, 63.9] |
+| 2026 guidance (15,500) | 3.0x | 51.0% [50.6, 51.3] | 56.6% [56.1, 57.1] |
+| Tier 1 breakeven (17,113) | 3.0x | 56.7% [56.2, 57.2] | 62.3% [61.7, 62.9] |
+
+These are model outputs under the assumptions below, not forecasts of a breach. Simulated 2030 EBITDA has a median of 14,116 and a 5th to 95th percentile range of 2,016 to 36,862 (SAR m), a far wider range than the deterministic scenarios above.
+
+![Breach probability against capex](results/figures/credit_mc_breach_vs_capex.png)
+
+Breach curve, capex held at 2026 guidance (assumption): [figure](results/figures/credit_mc_breach_curve.png), [table](results/tables/credit_mc_breach_curve.csv).
+
+**Caveats**
+
+- Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. This pushes breach probabilities up and is not checked against history here.
+- No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
+- Fixed costs: input costs do not move with product prices, and FY25 production is held constant, so there is no natural hedge and no volume response.
+- Refinancing is assumed, as in the deterministic core.
+- Each annual price is an end-of-year style GBM step used as a full-year average, which overstates the volatility of annual averages.
+- The start point is the FY25 average, not current prices.
+
 ## Price-module prototype (v0.1)
 
 A 12-month aluminium price module, built first as a prototype. It has no cash-flow waterfall and is not the credit result above.
@@ -72,7 +98,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25 (H1-26 balance sheet not yet obtained).
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git bcdcc74)
+### Results (seed 42, git 01d9947)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
@@ -105,6 +131,3 @@ python scripts/build_readme.py   # regenerates this file from the result files
 ```
 
 `run_all.py` never fetches data. Inputs are in `inputs/` (sourced, see `assumptions.csv`); modeling choices in `docs/decisions.md`.
-
-## AI assistance
-Built with Anthropic's Claude: Claude Code for code and tests, Claude chat for review and filing extraction. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md).

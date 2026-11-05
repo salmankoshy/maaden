@@ -73,3 +73,50 @@ def credit_breakeven(capex, curves, thresholds, target, guidance, points, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(fig)
+
+
+def credit_mc_breach(table, thresholds, guidance, n_paths, path):
+    """P(breach) vs capex with CI bands. thresholds: {key: x}. table: rows from credit_mc.capex_table."""
+    fig, ax = plt.subplots(figsize=(9.5, 5.5), facecolor=SURFACE)
+    _style(ax)
+    x = np.array([r["capex"] for r in table]) / 1e3
+    for i, (k, thr) in enumerate(thresholds.items()):
+        anyyr = [r[k]["any_year"] for r in table]
+        end = [r[k]["end_2030"] for r in table]
+        ax.fill_between(x, [a["lo"] for a in anyyr], [a["hi"] for a in anyyr], color=SERIES[i], alpha=0.2, lw=0, zorder=2)
+        ax.plot(x, [a["p"] for a in anyyr], color=SERIES[i], lw=2, label=f"P(max L > {thr:.1f}x), any year 2026-2030", zorder=3)
+        ax.plot(x, [a["p"] for a in end], color=SERIES[i], lw=1.5, ls="--", label=f"P(L_2030 > {thr:.1f}x)", zorder=3)
+    ax.axvline(guidance / 1e3, color=INK_2, ls=":", lw=1.4, zorder=2)
+    ax.text(guidance / 1e3, 0.02, f" 2026 guidance {guidance / 1e3:.1f}bn, held flat (assumption)", ha="left", va="bottom",
+            fontsize=9, color=INK_2)
+    ax.set_ylim(0, 1)
+    ax.set_xlim(x[0], x[-1])
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    ax.set_xlabel("Constant annual capex, 2026-2030 (SAR bn)", color=INK_2)
+    ax.set_ylabel("Probability", color=INK_2)
+    ax.set_title(f"Breach probability against capex ({n_paths:,} paths; bands: 95% CI on antithetic pair means)", loc="left",
+                 color=INK, fontsize=11)
+    ax.legend(loc="upper left", frameon=False, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def credit_mc_curve(rows, label, thresholds, path):
+    """P(max L > x) against x at one capex level."""
+    fig, ax = plt.subplots(figsize=(8, 4.5), facecolor=SURFACE)
+    _style(ax)
+    x = [r["x"] for r in rows]
+    ax.fill_between(x, [r["lo"] for r in rows], [r["hi"] for r in rows], color=SERIES[0], alpha=0.2, lw=0)
+    ax.plot(x, [r["p"] for r in rows], color=SERIES[0], lw=2)
+    for t in thresholds:
+        ax.axvline(t, color=INK_2, ls="--", lw=1)
+    ax.set_ylim(0, 1)
+    ax.set_xlim(x[0], x[-1])
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    ax.set_xlabel("Leverage level x (net debt / EBITDA)", color=INK_2)
+    ax.set_ylabel("P(max L > x), 2026-2030", color=INK_2)
+    ax.set_title(f"Breach curve: {label}", loc="left", color=INK, fontsize=11)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)

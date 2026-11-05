@@ -69,6 +69,41 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 """
 
 
+def ci(d):
+    return f"{100 * d['p']:.1f}% [{100 * d['lo']:.1f}, {100 * d['hi']:.1f}]"
+
+
+def stochastic_section(c):
+    s = c["stochastic"]
+    rows = "\n".join(f"| {h['capex_label']} ({h['capex']:,.0f}) | {h['threshold']}x | {ci(h['end_2030'])} | {ci(h['any_year'])} |"
+                     for h in s["headline"])
+    sig = ", ".join(f"{k} {v:.3f}" for k, v in s["sigma_annual"].items())
+    p = s["ebitda_percentiles"]
+    return f"""### Stochastic layer (Tier 2)
+
+The same waterfall, run on {s['n_paths']:,} antithetic paths (seed {s['seed']}) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: {sig}. Each commodity moves its segment's EBITDA on FY25 production with costs fixed.
+
+| Capex (SAR m a year) | Threshold | P(L_2030 > x), 95% CI | P(max L > x), 95% CI |
+|---|---|---|---|
+{rows}
+
+These are model outputs under the assumptions below, not forecasts of a breach. Simulated 2030 EBITDA has a median of {p['p50'][-1]:,.0f} and a 5th to 95th percentile range of {p['p5'][-1]:,.0f} to {p['p95'][-1]:,.0f} (SAR m), a far wider range than the deterministic scenarios above.
+
+![Breach probability against capex](results/figures/credit_mc_breach_vs_capex.png)
+
+Breach curve, {s['breach_curve']['label']}: [figure](results/figures/credit_mc_breach_curve.png), [table](results/tables/credit_mc_breach_curve.csv).
+
+**Caveats**
+
+- Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. This pushes breach probabilities up and is not checked against history here.
+- No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
+- Fixed costs: input costs do not move with product prices, and FY25 production is held constant, so there is no natural hedge and no volume response.
+- Refinancing is assumed, as in the deterministic core.
+- Each annual price is an end-of-year style GBM step used as a full-year average, which overstates the volatility of annual averages.
+- The start point is the FY25 average, not current prices.
+"""
+
+
 def main():
     r = json.loads((ROOT / "results" / "results.json").read_text())
     c = json.loads((ROOT / "results" / "credit.json").read_text())
@@ -81,6 +116,7 @@ def main():
 Credit model for Ma'aden. Course project, INDENG 174. Plan: [maaden-build-plan.md](maaden-build-plan.md).
 
 {credit_section(c)}
+{stochastic_section(c)}
 ## Price-module prototype (v0.1)
 
 A 12-month aluminium price module, built first as a prototype. It has no cash-flow waterfall and is not the credit result above.

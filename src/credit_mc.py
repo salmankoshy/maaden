@@ -1,0 +1,145 @@
+"""Stochastic credit core: correlated zero-drift GBM prices drive segment EBITDA, then the Tier 1 waterfall."""
+import numpy as np
+
+from src import credit, prices
+from src.draws import make_draws
+from src.inputs import KMT_TO_T, Assumptions, load_prices, mean_price
+
+KOZ_TO_OZ = 1_000.0  # unit conversion for the 'koz' unit string
+USD_TO_USD_M = 1e-6  # unit conversion to USD m
+UNIT_TO_BASE = {"kmt": KMT_TO_T, "koz": KOZ_TO_OZ}
+
+# segment EBITDA row, production row, realized price row, Pink Sheet column
+SEGMENTS = [("al_ebitda", "al_production_kmt", "al_realized_usd_t", "aluminum"),
+            ("phosphate_ebitda", "dap_production_kmt", "dap_realized_usd_t", "dap"),
+            ("bmnm_ebitda", "gold_production_koz", "gold_realized_usd_oz", "gold")]
+COMMODITIES = [s[3] for s in SEGMENTS]
+
+
+def load_model(a=None, price_df=None):
+    """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor."""
+    a = a or Assumptions()
+    px = load_prices() if price_df is None else price_df
+    window = px.loc[a.str("price_fit_start"):a.str("price_anchor_date"), COMMODITIES]
+    dt = 1 / a.num("months_per_year")
+    sigma = np.array([prices.fit_gbm(window[c].values, dt)[1] for c in COMMODITIES])
+    corr = np.corrcoef(np.diff(np.log(window.values), axis=0), rowvar=False)
+    fx = a.num("fx_sar_per_usd", "peg")
+    p0, sens, seg = [], [], []
+    for ebitda_key, q_key, realized_key, col in SEGMENTS:
+        pink = mean_price(px, credit.FY, col)
+        row = a.row(q_key, credit.FY)
+        q = float(row.value) * UNIT_TO_BASE[row.unit]
+        p0.append(pink)
+        seg.append(a.sar_m(ebitda_key, credit.FY))
+        # SAR m of EBITDA per USD of Pink Sheet price: Q x FX x b x USD-to-USD-m
+        sens.append(q * fx * (a.num(realized_key, credit.FY) / pink) * USD_TO_USD_M)
+    return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": np.array(p0),
+            "sens": np.array(sens), "seg_ebitda": np.array(seg),
+            "corporate": a.sar_m("corporate_ebitda", credit.FY),
+            "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
+            "z": a.num("credit_mc_ci_z"),
+            "capex_grid": _grid(a, "credit_mc_capex_low", "credit_mc_capex_high", "credit_mc_capex_step"),
+            "curve_x": _grid(a, "credit_mc_curve_x_low", "credit_mc_curve_x_high", "credit_mc_curve_x_step")}
+
+
+def _grid(a, low, high, step):
+    lo, hi, st = a.num(low), a.num(high), a.num(step)
+    return lo + st * np.arange(int(round((hi - lo) / st)) + 1)
+
+
+def correlate(Z, chol):
+    """Z: (n_paths, n_years, n_factors) iid standard normal -> correlated shocks."""
+    return Z @ chol.T
+
+
+def simulate_prices(Z, model, sigma=None):
+    """Annual zero-drift GBM from the FY25 Pink Sheet average. Returns (n_paths, n_years, n_commodities)."""
+    sig = model["sigma"] if sigma is None else sigma
+    shocks = correlate(Z, model["chol"])
+    return np.stack([prices.simulate_gbm(model["p0"][i], 0.0, sig[i], shocks[:, :, i], 1.0)[:, 1:]
+                     for i in range(len(COMMODITIES))], axis=2)
+
+
+def group_ebitda(P, model):
+    """Segment EBITDA = FY25 + sensitivity x (P - P0), costs fixed; group = sum - corporate gap. Not floored."""
+    return (model["seg_ebitda"] + model["sens"] * (P - model["p0"])).sum(axis=2) - model["corporate"]
+
+
+def make_paths(inp, model, n_paths=None, seed=None, antithetic=True, sigma=None):
+    """One set of pre-drawn shocks and the EBITDA paths they imply; reused for every capex level (CRN)."""
+    n = model["n_paths"] if n_paths is None else n_paths
+    Z = make_draws(n, len(inp["years"]), len(COMMODITIES), model["seed"] if seed is None else seed, antithetic)
+    return Z, group_ebitda(simulate_prices(Z, model, sigma), model)
+
+
+def leverage_paths(E, capex, inp):
+    return credit.waterfall(E, capex, inp)["L"]
+
+
+def pair_ci(flags, z):
+    """p_hat +/- z*s/sqrt(n/2), s the sample std of antithetic pair means (rows j and j + n/2)."""
+    b = np.asarray(flags, dtype=float)
+    half = len(b) // 2
+    pairs = 0.5 * (b[:half] + b[half:])
+    p, s = pairs.mean(), pairs.std(ddof=1)
+    h = z * s / np.sqrt(half)
+    return {"p": float(p), "se": float(s / np.sqrt(half)), "lo": float(max(p - h, 0.0)), "hi": float(min(p + h, 1.0)),
+            "hits": int(b.sum()), "n": len(b)}
+
+
+def iid_se(flags):
+    """Standard error if the same flags were treated as independent draws."""
+    p = np.mean(flags)
+    return float(np.sqrt(p * (1 - p) / len(flags)))
+
+
+def breach_row(L, x, z):
+    return {"end_2030": pair_ci(L[:, -1] > x, z), "any_year": pair_ci((L > x).any(axis=1), z)}
+
+
+def capex_table(E, inp, model):
+    rows = []
+    for capex in model["capex_grid"]:
+        L = leverage_paths(E, capex, inp)
+        row = {"capex": float(capex)}
+        for k, x in inp["thresholds"].items():
+            row[k] = breach_row(L, x, model["z"])
+        rows.append(row)
+    return rows
+
+
+def breach_curve(E, inp, model):
+    L = leverage_paths(E, inp["capex_guidance"], inp)
+    return [{"x": float(x), **pair_ci((L > x).any(axis=1), model["z"])} for x in model["curve_x"]]
+
+
+def headline(E, inp, model, breakevens):
+    """P at 2026 guidance capex and at the flat-EBITDA Tier 1 breakeven, for both thresholds."""
+    out = []
+    for k, x in inp["thresholds"].items():
+        be = next(r["breakeven_capex"] for r in breakevens if r["scenario"] == "flat" and r["threshold"] == x)
+        for label, capex in (("2026 guidance", inp["capex_guidance"]), ("Tier 1 breakeven", be)):
+            out.append({"threshold": x, "capex_label": label, "capex": capex,
+                        **breach_row(leverage_paths(E, capex, inp), x, model["z"])})
+    return out
+
+
+def results(inp, breakevens, a=None, model=None):
+    model = model or load_model(a)
+    _, E = make_paths(inp, model)
+    pct = np.percentile(E, [5, 50, 95], axis=0)
+    return {
+        "n_paths": model["n_paths"], "seed": model["seed"], "commodities": COMMODITIES,
+        "sigma_annual": dict(zip(COMMODITIES, model["sigma"])), "correlation": model["corr"].tolist(),
+        "n_monthly_returns": model["n_obs"], "p0_fy25_pink_sheet": dict(zip(COMMODITIES, model["p0"])),
+        "sensitivity_sar_m_per_usd": dict(zip(COMMODITIES, model["sens"])),
+        "one_year_ebitda_sd_first_order": dict(zip(COMMODITIES, model["sens"] * model["p0"] * model["sigma"])),
+        "corporate_gap": model["corporate"],
+        "ebitda_percentiles": {"p5": pct[0].tolist(), "p50": pct[1].tolist(), "p95": pct[2].tolist()},
+        "share_paths_ebitda_nonpositive": float((E <= 0).any(axis=1).mean()),
+        "capex_grid": capex_table(E, inp, model),
+        "headline": headline(E, inp, model, breakevens),
+        "breach_curve": {"label": "capex held at 2026 guidance (assumption)", "capex": inp["capex_guidance"],
+                         "rows": breach_curve(E, inp, model)},
+    }
