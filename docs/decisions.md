@@ -208,3 +208,16 @@ The queue asks for a capex point with crude p < 5% for P(max L > 3.0). None exis
 ## 33. Rolling-origin backtest (Q6)
 
 Origins are monthly from 10 years after the data start, 1990-01, which avoids the gold fixed-price era; each refit uses the trailing 120 months. GBM forecasts nominal price with zero drift, as in Tier 2. OU forecasts real log price and is scored against realized real price, using CPI that would not have been known at the origin date, so it is slightly favoured. Bands come from 2,000 draws, reused at every origin. 12-month hits overlap, so CIs use Newey-West with 11 lags; a plain CI would be far too narrow. The 2020-22 fan uses one fit ending December 2019 with no refit, and uses Kendall-corrected phi for OU; for its nominal comparison it deflates with realized CPI.
+
+## 34. Aluminium collar (Q7)
+
+- Black-76: F0 = October 2026 Pink Sheet aluminium, since there is no forward data. Sigma = historical annualized (Tier 2 value), since there is no implied volatility data; section 25 suggests that sigma is on the low side. r = effective_interest_rate, a SAR all-in borrowing rate and not a USD risk-free rate; it does not change the zero-cost strike ratio because both premiums share the same discount factor.
+- Floor 90% of F; call strike solved so premiums match. Quantity is a share of FY25 production with no basis: the hedge settles on the Pink Sheet price, not the realized price.
+- Annual roll: strikes reset to the same ratios of the previous model-year price. The first year's F is the model's P0 (FY25 average), not the actual spot, so the collar is at the money against the model's own path. Strike levels at actual spot are reported separately. The ratio does not depend on F, so the zero-cost property holds at every roll.
+- P vs Q: priced under Q, where the futures price is a martingale. Breaches simulated under P. Under zero-drift GBM the two coincide for this asset, so expected P&L is zero by construction; the test confirms it. Results under the OU P are shown as a case where the hedge has non-zero expected value at Q prices.
+- P&L enters EBITDA, and so tax and leverage, on the view that realized hedge gains count as operating earnings under hedge accounting. A lender's covenant definition may differ. No credit charge, margin or transaction cost.
+- Settlement uses the model's annual price at year end, which is a simplification: the model treats that price as the year's average. Q8 tests an average-price settlement.
+
+## 35. Asian collar (Q8)
+
+Arithmetic average of 12 month-ends, priced by MC with the closed-form geometric average as a control variate; beta is estimated on the same sample, a bias of order 1/n. The zero-cost call strike is solved on frozen draws, so premiums match exactly on those draws and only within MC error on fresh ones; the fresh gap and its SE are reported. In the breach simulation, monthly prices inside each annual step come from a Brownian bridge between that year's start and end prices, so the annual law and the EBITDA path are unchanged, and the bridge uses separate antithetic draws. Averages have lower variance than end prices, so both premiums are lower and the call strike is closer in.

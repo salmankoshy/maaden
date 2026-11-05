@@ -169,3 +169,37 @@ def backtest_figures(overall, fans, target, path_cov, path_fan):
         ax.set_ylabel("USD per unit", color=INK_2)
     axes[0].legend(frameon=False, fontsize=8, loc="upper left")
     _finish(fig, path_fan)
+
+
+def collar_figure(out, guidance, label, tag, path):
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
+    rows = out["gbm"]["rows"]
+    ratios = [h for h in out["ratios"] if h > 0]
+    ax = axes[0]
+    _style(ax)
+    for i, h in enumerate(ratios):
+        sub = [r for r in rows if r["ratio"] == h]
+        c = np.array([r["capex"] for r in sub]) / 1e3
+        ax.fill_between(c, [r["lo"] for r in sub], [r["hi"] for r in sub], color=SERIES4[i], alpha=0.2, lw=0)
+        ax.plot(c, [r["diff"] for r in sub], color=SERIES4[i], lw=2, label=f"Hedge {h:.0%} of production")
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{100 * v:.1f} pts")
+    _capex_axis(ax, guidance)
+    ax.set_ylabel(f"Change in P(max L > {out['threshold']:.1f}x) vs no hedge", color=INK_2)
+    ax.set_title(f"{label}: breach change, GBM paths, 95% CI", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    ax = axes[1]
+    _style(ax)
+    pnl = [p for p in out["gbm"]["pnl"] if p["ratio"] > 0]
+    x = np.arange(len(pnl))
+    w = 0.26
+    for j, (k, lab) in enumerate((("floor_gain_per_year", "Floor gain"), ("upside_given_up_per_year", "Upside given up"), ("pnl_per_year", "Net P&L"))):
+        ax.bar(x + (j - 1) * w, [p[k]["diff"] for p in pnl], width=w - 0.03, color=SERIES4[j], label=lab,
+               yerr=[p[k]["hi"] - p[k]["diff"] for p in pnl], ecolor=INK_2, capsize=3)
+    ax.axhline(0, color=INK_2, lw=1)
+    ax.set_xticks(x, [f"{p['ratio']:.0%}" for p in pnl])
+    ax.set_xlabel("Hedge ratio", color=INK_2)
+    ax.set_ylabel("SAR m per year, expected under P", color=INK_2)
+    ax.set_title("Expected collar legs (zero-drift P)", loc="left", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9)
+    _finish(fig, path)

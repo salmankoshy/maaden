@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import backtest, corporate, credit, credit_mc, importance, ou, overnight_plots as op, tail  # noqa: E402
+from src import backtest, collar, corporate, credit, credit_mc, importance, options, ou, overnight_plots as op, tail  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
 from src.report_utils import save_item  # noqa: E402
 
@@ -160,8 +160,75 @@ def q6_backtest():
     op.backtest_figures(overall, fans, high - low, FIG / "q6_coverage.png", FIG / "q6_2020_22.png")
 
 
+def q7_collar():
+    a, inp, model, grid = ctx()
+    px, cpi = load_prices(), ou.load_cpi()
+    spot = float(px.loc[a.str("price_anchor_date"), "aluminum"])
+    st = collar.strikes(a, inp, model, spot)
+    ratios = [float(v) for v in a.list("on_collar_ratios")]
+    x, z = inp["thresholds"]["high"], model["z"]
+    Z, _ = credit_mc.make_paths(inp, model)
+    out = {"strikes_at_spot": st, "ratios": ratios, "threshold": x, "n_paths": model["n_paths"],
+           "analytic_leg_full_production_per_year": collar.analytic_leg(model, st["floor_ratio"], st["sigma"], st["T"]),
+           "measure_note": "Priced under Q (futures martingale); breaches simulated under P. Under zero-drift GBM P and Q coincide for the futures, so expected P&L is zero by construction. OU-P shows a case where they differ."}
+    worlds = {"gbm": credit_mc.simulate_prices(Z, model), "ou_raw": ou.simulate_prices(Z, model, ou.fit_model(a, px, cpi, "hat"))}
+    for name, P in worlds.items():
+        E = credit_mc.group_ebitda(P, model)
+        cash = collar.hedge_cash(P, model, st["floor_ratio"], st["call_ratio"], 1.0)
+        put, call = collar.legs(P, model, st["floor_ratio"], st["call_ratio"])
+        out[name] = {"rows": collar.evaluate(E, cash, ratios, grid, inp, x, z), "pnl": collar.pnl_summary(cash, put, call, ratios, z)}
+    save_item("q7_collar", out)
+    table(out["gbm"]["rows"], "q7_collar_gbm.csv")
+    table(out["ou_raw"]["rows"], "q7_collar_ou.csv")
+    op.collar_figure(out, inp["capex_guidance"], "European collar", "q7", FIG / "q7_collar.png")
+
+
+def q8_asian():
+    a, inp, model, grid = ctx()
+    px = load_prices()
+    spot = float(px.loc[a.str("price_anchor_date"), "aluminum"])
+    i = credit_mc.COMMODITIES.index("aluminum")
+    sigma, r, T = float(model["sigma"][i]), inp["r"], a.num("on_collar_tenor_years")
+    floor, m = a.num("on_collar_floor"), int(a.num("on_asian_months"))
+    euro = collar.strikes(a, inp, model, spot)
+    rng = np.random.default_rng([model["seed"], 8])
+    z_strike = rng.standard_normal((int(a.num("on_asian_strike_n")), m))
+    k_c = options.asian_zero_cost_call_strike(spot, floor, sigma, T, r, z_strike)
+    z_price = rng.standard_normal((int(a.num("on_asian_price_n")), m))
+    put = options.asian_mc(spot, floor * spot, sigma, T, r, "put", z_price)
+    call = options.asian_mc(spot, k_c, sigma, T, r, "call", z_price)
+    bounds = {"euro_put_same_strike": options.black76(spot, floor * spot, sigma, T, r, "put"),
+              "euro_call_same_strike": options.black76(spot, k_c, sigma, T, r, "call"), "geo_put": put["geo_closed"], "geo_call": call["geo_closed"]}
+    ratio_c = k_c / spot
+    ratios = [float(v) for v in a.list("on_collar_ratios")]
+    x, zc = inp["thresholds"]["high"], model["z"]
+    Z, _ = credit_mc.make_paths(inp, model)
+    P = credit_mc.simulate_prices(Z, model)
+    E = credit_mc.group_ebitda(P, model)
+    F, al = collar.forwards(P, model)
+    n, Ty = al.shape
+    bridge_z = np.random.default_rng([model["seed"], 81]).standard_normal((n // 2, Ty, m - 1))
+    bridge_z = np.concatenate([bridge_z, -bridge_z])
+    A = np.stack([options.bridge_monthly(F[:, t], al[:, t], sigma, m, bridge_z[:, t, :]).mean(axis=1) for t in range(Ty)], axis=1)
+    cash_a = model["q_fx"][i] * options.collar_payoff(A, F, floor, ratio_c)
+    cash_e = collar.hedge_cash(P, model, euro["floor_ratio"], euro["call_ratio"], 1.0)
+    rows = collar.evaluate(E, cash_a, ratios, grid, inp, x, zc)
+    for row in rows:
+        f_a = (credit.waterfall(E + row["ratio"] * cash_a, row["capex"], inp)["L"] > x).any(axis=1)
+        f_e = (credit.waterfall(E + row["ratio"] * cash_e, row["capex"], inp)["L"] > x).any(axis=1)
+        row.update({f"vs_euro_{k}": v for k, v in credit_mc.pair_diff_ci(f_a, f_e, zc).items()})
+    pnl = collar.pnl_summary(cash_a, model["q_fx"][i] * np.maximum(floor * F - A, 0), model["q_fx"][i] * np.maximum(A - ratio_c * F, 0), ratios, zc)
+    save_item("q8_asian", {"spot": spot, "sigma": sigma, "r": r, "months": m, "K_put": floor * spot, "K_call": k_c, "call_ratio": ratio_c,
+                           "euro_call_ratio": euro["call_ratio"], "put": put, "call": call, "bounds": bounds,
+                           "premium_gap": call["cv"] - put["cv"], "premium_gap_se": float(np.hypot(call["cv_se"], put["cv_se"])),
+                           "cv_se_ratio_put": put["plain_se"] / put["cv_se"], "cv_se_ratio_call": call["plain_se"] / call["cv_se"],
+                           "rows": rows, "pnl": pnl, "threshold": x})
+    table(rows, "q8_asian.csv")
+    op.collar_figure({"gbm": {"rows": rows, "pnl": pnl}, "ratios": ratios, "threshold": x}, inp["capex_guidance"], "Asian collar", "q8", FIG / "q8_asian.png")
+
+
 ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance", q4_importance), ("q5_ou", q5_ou),
-         ("q6_backtest", q6_backtest)]
+         ("q6_backtest", q6_backtest), ("q7_collar", q7_collar), ("q8_asian", q8_asian)]
 
 
 def main():

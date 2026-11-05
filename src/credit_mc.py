@@ -25,7 +25,7 @@ def load_model(a=None, price_df=None):
     sigma = np.array([prices.fit_gbm(window[c].values, dt)[1] for c in COMMODITIES])
     corr = np.corrcoef(np.diff(np.log(window.values), axis=0), rowvar=False)
     fx = a.num("fx_sar_per_usd", "peg")
-    p0, sens, seg = [], [], []
+    p0, sens, seg, q_fx = [], [], [], []
     for ebitda_key, q_key, realized_key, col in SEGMENTS:
         pink = mean_price(px, credit.FY, col)
         row = a.row(q_key, credit.FY)
@@ -34,8 +34,9 @@ def load_model(a=None, price_df=None):
         seg.append(a.sar_m(ebitda_key, credit.FY))
         # SAR m of EBITDA per USD of Pink Sheet price: Q x FX x b x USD-to-USD-m
         sens.append(q * fx * (a.num(realized_key, credit.FY) / pink) * USD_TO_USD_M)
+        q_fx.append(q * fx * USD_TO_USD_M)  # SAR m per USD of price with no basis: quantity for a hedge on the Pink Sheet price
     return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": np.array(p0),
-            "sens": np.array(sens), "seg_ebitda": np.array(seg),
+            "sens": np.array(sens), "q_fx": np.array(q_fx), "seg_ebitda": np.array(seg),
             "corporate": a.sar_m("corporate_ebitda", credit.FY),
             "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
             "z": a.num("credit_mc_ci_z"), "ebitda_pct": [float(q) for q in a.list("credit_mc_ebitda_percentiles")],

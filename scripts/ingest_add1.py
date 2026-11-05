@@ -69,6 +69,12 @@ ANALYST_PARAMS = [
     ("on_bt_stress_fit_end", "2019-12-01", "date", "", "Last month used for the 2020-22 fit"),
     ("on_bt_stress_end", "2022-12-01", "date", "", "Last month of the 2020-22 window"),
     ("on_bt_recent_start", "2010-01-01", "date", "", "Sub-sample start for coverage"),
+    ("on_collar_floor", "0.9", "", "", "Put strike as a share of F"),
+    ("on_collar_tenor_years", "1", "years", "", "Collar tenor; rolled annually"),
+    ("on_collar_ratios", "0,0.25,0.5,0.75", "", "", "Hedge ratios of aluminium production"),
+    ("on_asian_months", "12", "", "", "Asian monitoring dates"),
+    ("on_asian_price_n", "200000", "paths", "", "Asian pricing MC paths"),
+    ("on_asian_strike_n", "50000", "paths", "", "Frozen draws for the Asian zero-cost strike"),
 ]
 
 
