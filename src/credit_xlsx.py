@@ -204,7 +204,68 @@ def _funding_sheet(wb, inp, funding, mc_rows):
     _widths(ws, [34, 17, 15, 14, 16, 14])
 
 
-def build(path, inp, table, funding, mc_rows):
+VALUES_NOTE = "Values from Python (results/overnight/*.json), not live formulas. Capex is held flat over 2026-2030 (assumption)."
+INFEASIBLE = "infeasible"
+
+
+def _table(ws, start, title, labels, rows, fmts, widths=None):
+    """Writes a labeled block of values. Returns the next free row."""
+    _cell(ws, f"A{start}", title, bold=True)
+    _header(ws, start + 1, labels)
+    for i, r in enumerate(rows, start + 2):
+        for j, (v, f) in enumerate(zip(r, fmts), 1):
+            _cell(ws, f"{get_column_letter(j)}{i}", INFEASIBLE if v is None else v, fmt=None if v is None else f)
+    return start + 3 + len(rows)
+
+
+def _policies_sheet(wb, items):
+    ws = wb.create_sheet("Policies")
+    _cell(ws, "A1", VALUES_NOTE, bold=True)
+    _cell(ws, "A2", "Breach = P(max L > 3.0x over 2026-2030). Differences are paired against no policy on common draws, 95% CI.")
+    q7 = items["q7_collar"]["gbm"]["rows"]
+    caps = sorted({r["capex"] for r in items["q9_deferral"]["rows"]})
+    rows = [[r["capex"], r["ratio"], r["p"], r["diff"], r["lo"], r["hi"]] for r in q7 if r["ratio"] > 0 and r["capex"] in caps]
+    nxt = _table(ws, 4, "Q7 aluminium zero-cost collar (Black-76), GBM prices", ["Capex (SAR m)", "Hedge ratio", "P breach", "Change", "CI low", "CI high"],
+                 rows, ["#,##0", PCT, PCT, PCT, PCT, PCT])
+    q9 = [r for r in items["q9_deferral"]["rows"] if r["roic"] == 0.1]
+    rows = [[r["capex"], r["trigger"], r["defer"], r["p"], r["diff"], r["lo"], r["hi"], r["ebitda_forgone_per_year"]["mean"], r["mean_backlog_2030"]] for r in q9]
+    nxt = _table(ws, nxt, "Q9 capex deferral, ROIC on deferred capex 10% (analyst grid, not a forecast)",
+                 ["Capex (SAR m)", "Trigger (x)", "Deferred share", "P breach", "Change", "CI low", "CI high", "EBITDA forgone (SAR m/yr)", "Backlog 2030 (SAR m)"],
+                 rows, ["#,##0", '0.00"x"', PCT, PCT, PCT, PCT, PCT, NUM, "#,##0"])
+    q11 = items["q11_rates"]
+    rows = [[r["capex"], r["swap_share"], r["p"], r["vs_constant"]["diff"], r["vs_unswapped"]["diff"], r["vs_unswapped"]["lo"], r["vs_unswapped"]["hi"],
+             r["extra_interest_per_year"]["mean"]] for r in q11["rows"]]
+    _table(ws, nxt, f"Q11 Vasicek floating rate (SOFR proxy for SAIBOR) and pay-fixed swap at {q11['swap_rate_5y']:.2%}",
+           ["Capex (SAR m)", "Swap share", "P breach", "vs constant rate", "vs unswapped", "CI low", "CI high", "Extra interest (SAR m/yr)"],
+           rows, ["#,##0", PCT, PCT, PCT, PCT, PCT, PCT, NUM])
+    _widths(ws, [16, 13, 15, 14, 14, 12, 12, 24, 20])
+
+
+def _frontier_sheet(wb, items):
+    ws = wb.create_sheet("Frontier")
+    q12 = items["q12_optimize"]
+    _cell(ws, "A1", VALUES_NOTE, bold=True)
+    _cell(ws, "A2", f"Rule: {q12['rule']}. 'infeasible' = UCB above the limit even at zero capex. {q12['n_paths']:,} paths; ROIC {q12['roic']:.0%}.")
+    lims = q12["limits_shown"]
+    labels = ["Config"] + [f"s* GBM, p_max {l:.0%}" for l in lims] + [f"s* OU, p_max {l:.0%}" for l in lims] + ["Fresh-stream p at s*", "Fresh UCB", "s* at 2n"]
+    rows = []
+    for r in q12["frontier"]:
+        v = r["validation"]
+        rows.append([r["config"]] + [r[f"gbm_{l}"] for l in lims] + [r[f"ou_{l}"] for l in lims] +
+                    ([v["fresh_stream"]["p"], v["fresh_stream"]["hi"], v["s_star_at_2n"]] if v else ["n/a (no s*)"] * 3))
+    nxt = _table(ws, 4, "Q12 capex frontier by policy config (SAR m per year, flat)", labels, rows,
+                 [None] + ["#,##0"] * (2 * len(lims)) + [PCT, PCT, "#,##0"])
+    rows = [[f"seed {e['seed']}", e["n"], e["constant_rate"]["p"], e["constant_rate"]["lo"], e["constant_rate"]["hi"], e["vasicek"]["p"], e["vasicek"]["lo"], e["vasicek"]["hi"]]
+            for e in q12["zero_capex_no_policy_large_sample"]]
+    nxt = _table(ws, nxt, "No policy, zero capex, large samples",
+                 ["Run", "Paths", "P constant rate", "CI low", "CI high", "P Vasicek", "CI low", "CI high"], rows, [None, "#,##0", PCT, PCT, PCT, PCT, PCT, PCT])
+    rows = [[k.replace("_", " "), v["p"], v["lo"], v["hi"]] for k, v in q12["zero_capex_breach_by_volatility_source"].items()]
+    _table(ws, nxt, "Zero-capex breach by volatility source (model-risk caveat)", ["Case", "P breach", "CI low", "CI high"], rows, [None, PCT, PCT, PCT])
+    _widths(ws, [46] + [17] * (2 * len(lims)) + [18, 12, 12])
+
+
+def build(path, inp, table, funding, mc_rows, overnight=None):
+    """overnight: results/overnight items. When given, the Policies and Frontier sheets are added after the formula sheets."""
     wb = Workbook()
     x = _inputs_sheet(wb, Assumptions())
     _metrics_sheet(wb, x)
@@ -212,5 +273,8 @@ def build(path, inp, table, funding, mc_rows):
     _breakeven_sheet(wb, table)
     _maturities_sheet(wb, x)
     _funding_sheet(wb, inp, funding, mc_rows)
+    if overnight:
+        _policies_sheet(wb, overnight)
+        _frontier_sheet(wb, overnight)
     wb.calculation.fullCalcOnLoad = True
     wb.save(path)

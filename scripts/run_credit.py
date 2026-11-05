@@ -110,7 +110,7 @@ def main():
     out = build()
     write_outputs(out)
     credit_xlsx.build(RES / "maaden_credit_model.xlsx", credit.load_inputs(), out["breakeven"],
-                      out["funding_gap"]["breakeven"], out["stochastic"]["capex_grid"])
+                      out["funding_gap"]["breakeven"], out["stochastic"]["capex_grid"], out["overnight"])
     inp = credit.load_inputs()
     breakeven_chart(inp, out["breakeven"])
     mc = out["stochastic"]

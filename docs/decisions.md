@@ -254,3 +254,7 @@ Weak identification: the fit gives phi = 0.995, half-life about 11 years, and th
 ## 40. Variance-reduction summary (Q13)
 
 One table, with SE with and without each technique at the same number of paths. Antithetic: pair-mean SE against an independent non-antithetic stream of the same size. CRN: SE of a paired difference on shared draws against the SE of the same difference from two independent streams. The capex step comparison is a small difference, where CRN matters most. Control variate and importance sampling rows are copied from Q8 and Q4, which already ran both estimators on equal n. The CRN-hedge row's "without" SE treats the hedged run's flags as iid, which slightly overstates it, since that run is antithetic; this is labelled in the row.
+
+## 41. Excel Policies and Frontier sheets (Q14)
+
+The two sheets hold values copied from results/overnight, with a "not live" label in A1, because the simulations cannot run as spreadsheet formulas. They are added after the formula sheets, and a test checks that the formula sheets are cell-for-cell the same as a build without them. Frontier cells read "infeasible" when the UCB is above the limit even at zero capex.
