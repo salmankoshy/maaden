@@ -134,3 +134,22 @@ def test_funding_gap_flag_does_not_change_debt_path(inp):
     before = w["D"].copy()
     assert credit.funding_gap(w["D"], inp)["gap"]
     np.testing.assert_array_equal(before, w["D"])
+
+
+def test_interview_qa_generated_from_results():
+    import json
+    import re
+    import sys
+    from pathlib import Path
+    root = Path(credit.__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "scripts"))
+    import build_interview_qa as qa
+    c = json.loads((root / "results" / "credit.json").read_text())
+    items = qa.qa_items(c)
+    assert len(items) == 20
+    assert all(len(i) == 4 and all(i) for i in items)
+    text = " ".join(i[1] for i in items)
+    assert "NOT_FILLED" in text
+    for phrase in ("management ceiling", "sukuk", "refinanced", "Baa1", "swap"):
+        assert phrase in text
+    assert re.search(r"\bcovenant\b", text)

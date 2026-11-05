@@ -30,6 +30,7 @@ def waterfall_table(inp, capex):
 
 def build():
     inp = credit.load_inputs()
+    a = Assumptions()
     table = credit.breakeven_table(inp)
     return {
         "git_hash": git_hash(),
@@ -37,6 +38,11 @@ def build():
                  "r": inp["r"], "r_shock_floating": credit.shocked_rate(inp, "floating"),
                  "r_shock_all": credit.shocked_rate(inp, "all"), "tau": inp["tau"], "da": inp["da"],
                  "nci": inp["nci"], "capex_guidance_2026": inp["capex_guidance"],
+                 "borrowings": inp["borrowings"], "cash": inp["cash"], "time_deposits": inp["time_deposits"],
+                 "leases": inp["leases"], "undrawn": inp["undrawn"], "sukuk": inp["sukuk"],
+                 "principal": inp["principal"], "interest_borrowings": inp["interest_borrowings"],
+                 "finance_cost": inp["finance_cost"], "target_low": a.num("target_nd_ebitda_low", "policy"),
+                 "target_high": a.num("target_nd_ebitda_high", "policy"),
                  "thresholds": inp["thresholds"], "multipliers": inp["multipliers"],
                  "shock_bp": inp["shock_bp"]},
         "metrics": credit.metrics(inp),

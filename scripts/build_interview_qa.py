@@ -1,0 +1,129 @@
+"""Generate docs/interview_qa.md from results/credit.json. Numbers are read, never typed."""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def qa_items(c):
+    b, m, s = c["base"], c["metrics"], c["stochastic"]
+    th = b["thresholds"]
+    low, high = th["low"], th["high"]
+    be = {(r["scenario"], r["threshold"]): r for r in c["breakeven"]}
+    flat, down10, down20 = be[("flat", high)], be[("minus10", high)], be[("minus20", high)]
+    fg = {r["scenario"]: r for r in c["funding_gap"]["breakeven"]}
+    wall = next(r for r in c["maturities"] if r["year"] == "2030")
+    last = c["waterfall_at_guidance"][-1]
+    guide = b["capex_guidance_2026"]
+    head = {(h["threshold"], h["capex_label"]): h for h in s["headline"]}
+    h3 = head[(high, "2026 guidance")]
+    p = s["ebitda_percentiles"]
+    sd = s["one_year_ebitda_sd_first_order"]
+    gap = s["funding_gap_at_guidance"]
+    ceiling = f"{b['target_high']:g}x"
+    target = f"{b['target_low']:g}-{b['target_high']:g}x"
+    return [
+        ("Why Ma'aden?",
+         f"It is spending almost as much as it earns: 2026 capex guidance is SAR {guide:,.0f}m against FY25 EBITDA of SAR {b['ebitda']:,.0f}m. "
+         f"EBITDA means earnings before interest, tax, depreciation and amortization, a rough measure of operating cash. "
+         f"That makes the debt capacity question real even though leverage looks low today.",
+         "guidance / EBITDA", "capex_guidance_2026 (FY26); group_ebitda (FY25)"),
+        ("What does your model do, in one sentence?",
+         f"It rolls debt forward each year from 2026 to 2030, from the audited 31-Dec-25 balance sheet, and finds the constant annual capex at which leverage crosses a chosen level. "
+         f"Leverage here is net debt divided by EBITDA. It starts at {m['leverage']:.2f}x.",
+         "D_t = D_(t-1) - FCF_t; L_t = (D_t - cash - TD) / EBITDA",
+         "total_borrowings, cash_and_equivalents, time_deposits (31-Dec-25); group_ebitda, effective_interest_rate, tau_eff, da_total, dividends_to_nci_fy25 (FY25)"),
+        ("How do you define net debt, and why leave leases out?",
+         f"Net debt is borrowings of {b['borrowings']:,.2f} less cash of {b['cash']:,.2f} and time deposits of {b['time_deposits']:,.2f}, which gives SAR {m['net_debt']:,.2f}m. "
+         f"I leave out leases because that is the company's own definition, so I can tie to its reported leverage. "
+         f"With leases of {b['leases']:,.2f} added, leverage moves from {m['leverage']:.3f}x to {m['leverage_incl_leases']:.3f}x, so the choice does not change the story.",
+         "borrowings - cash - time deposits", "total_borrowings, cash_and_equivalents, time_deposits, lease_liabilities (31-Dec-25)"),
+        (f"Why {high}x? Is that a covenant?",
+         f"No. {ceiling} is the top of management's {target} target range, so it is a management ceiling. "
+         f"A covenant is a limit in a loan agreement that can trigger default; Ma'aden does not disclose covenant levels, so I cannot test one. "
+         f"The {low}x line is my own earlier warning level inside that range.",
+         "policy input, not derived", "target_nd_ebitda_low, target_nd_ebitda_high (policy); credit_threshold (ANALYST)"),
+        ("How much can EBITDA fall before leverage hits those levels?",
+         f"On today's net debt, EBITDA would have to fall {100 * m['ebitda_cushion']['low']:.1f}% to reach {low}x and {100 * m['ebitda_cushion']['high']:.1f}% to reach {high}x. "
+         f"That is a large cushion, but it holds debt still. The capex programme is what erodes it, which is why the waterfall matters more than the static number.",
+         "1 - ND / (x * EBITDA)", "net debt rows; group_ebitda (FY25); credit_threshold"),
+        ("What is your main result?",
+         f"With EBITDA flat at FY25, Ma'aden can carry about SAR {flat['breakeven_capex']:,.0f}m of capex a year through 2030 before end-2030 leverage passes {high}x. "
+         f"At the {low}x level, that falls to SAR {be[('flat', low)]['breakeven_capex']:,.0f}m. "
+         f"I call this the breakeven capex: the spending level where leverage just crosses the line.",
+         f"bisection on capex for L_2030 > x, flat EBITDA", "waterfall rows; credit_threshold; credit_ebitda_multiplier (flat)"),
+        ("What happens at the 2026 guidance level?",
+         f"If SAR {guide:,.0f}m were held flat for five years with flat EBITDA, leverage would reach {last['leverage']:.2f}x at end-2030, just under the {low}x line and under {high}x. "
+         f"The guidance is for 2026 only, so holding it flat is my assumption, not the company's plan.",
+         "waterfall at capex = guidance", "capex_guidance_2026 (FY26); waterfall rows"),
+        ("What if EBITDA comes in lower?",
+         f"A 10% lower EBITDA cuts the {high}x breakeven to SAR {down10['breakeven_capex']:,.0f}m and a 20% lower EBITDA cuts it to SAR {down20['breakeven_capex']:,.0f}m. "
+         f"Both are below the SAR {guide:,.0f}m guidance, so at those EBITDA levels flat guidance capex would breach the ceiling by 2030.",
+         "same bisection with EBITDA x multiplier", "credit_ebitda_multiplier (minus10, minus20); waterfall rows"),
+        ("How comfortable is interest cover?",
+         f"EBITDA covers interest on borrowings {m['interest_cover_borrowings']:.2f} times, or {m['interest_cover_finance_cost']:.2f} times on total finance cost, which includes other finance charges. "
+         f"Interest cover is simply how many times operating earnings pay the interest bill. It is comfortable today, but debt rises in the capex scenarios.",
+         "EBITDA / interest", "group_ebitda; interest_expense_borrowings; finance_cost (FY25)"),
+        ("How exposed is Ma'aden to interest rates?",
+         f"About {100 * m['floating_share']:.1f}% of principal is floating, meaning its rate resets with the market; only the sukuk (Islamic bonds) of {b['sukuk']:,.2f} are fixed. "
+         f"A {b['shock_bp']:.0f} bp rise, where 100 bp is one percentage point, costs about SAR {m['rate_shock_cost']:,.1f}m a year on today's principal. "
+         f"It lowers the flat {high}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}.",
+         "floating share = 1 - sukuk / principal; cost = share * principal * shock", "sukuk_fixed_principal, debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST)"),
+        ("Does Ma'aden hedge that with interest rate swaps?",
+         "An interest rate swap (IRS) exchanges floating payments for fixed ones. I have not sourced Ma'aden's swap position (NOT_FILLED; check the derivatives and financial risk notes in the FY25 audited statements), so the model treats all non-sukuk debt as floating. "
+         "If swaps exist, my rate sensitivity overstates the true exposure, and the swapped share is the first thing I would add.",
+         "not modeled", "NOT_FILLED: FY25 audited FS, financial risk management notes"),
+        ("Tell me about the 2030 maturity wall.",
+         f"SAR {wall['principal']:,.2f}m, or {100 * wall['share']:.1f}% of principal, falls due in 2030, the largest single year in the schedule. A maturity wall is a year where a lot of debt comes due at once. "
+         f"My model assumes it is refinanced, so it changes nothing in the debt path; refinancing risk is shown beside the model, not inside it.",
+         "2030 principal / total principal", "debt_maturity_principal (2030); debt_principal_total (31-Dec-25)"),
+        ("Could it actually fund this? What about liquidity?",
+         f"Liquidity is SAR {m['liquidity']:,.2f}m: cash, time deposits and undrawn committed facilities. With no new facilities and flat EBITDA, the cumulative deficit uses that up at about SAR {fg['flat']['capex']:,.0f}m of capex a year, slightly before the {high}x breakeven of {flat['breakeven_capex']:,.0f}. "
+         f"So at flat EBITDA, funding runs out just before the ceiling; in the x0.9 and x0.8 cases the ceiling comes first. That result counts all cash as usable, so it is lenient.",
+         "cumulative deficit = D_t - D_0, flag when above cash + TD + undrawn", "undrawn_facilities, cash_and_equivalents, time_deposits (31-Dec-25); waterfall rows"),
+        ("What does the Monte Carlo add?",
+         f"It runs the same waterfall on {s['n_paths']:,} simulated price paths for aluminium, DAP fertilizer and gold instead of one flat EBITDA. "
+         f"At guidance capex, leverage goes above {high}x in at least one year on {100 * h3['any_year']['p']:.1f}% of paths, 95% CI {100 * h3['any_year']['lo']:.1f}% to {100 * h3['any_year']['hi']:.1f}%. "
+         f"I use it to compare capex levels, not as real-world odds, because the interval measures sampling error only.",
+         "p_hat +/- 1.96 s / sqrt(n/2), s = std of antithetic pair means", "sim_n_paths, sim_seed, credit_mc_ci_z; prices_monthly.csv; waterfall rows"),
+        ("Isn't that probability too high? How do you defend it?",
+         f"I would not defend the level. Simulated 2030 EBITDA ranges from {p['p5'][-1]:,.0f} to {p['p95'][-1]:,.0f} at the 5th and 95th percentiles, because price shocks never fade and costs never adjust. "
+         f"DAP is the largest driver, about SAR {sd['dap']:,.0f}m of one-year EBITDA standard deviation against {sd['aluminum']:,.0f} for aluminium and {sd['gold']:,.0f} for gold. "
+         f"The slope against capex is more reliable than the level, and fixing those assumptions is the next step.",
+         "sensitivity * P_0 * sigma (first order)", "al/dap/gold production and realized price, segment EBITDA (FY25); prices_monthly.csv"),
+        ("How does the +100 bp shock on floating debt differ from shocking all debt?",
+         f"Shocking all debt gives a {high}x breakeven of {flat['breakeven_capex_shock_all_debt']:,.0f}, and shocking only the floating share gives {flat['breakeven_capex_shock_floating']:,.0f}. "
+         f"The gap exists because only {100 * m['floating_share']:.1f}% of debt reprices, so the blended rate moves from {100 * b['r']:.2f}% to {100 * b['r_shock_floating']:.2f}%, not to {100 * b['r_shock_all']:.2f}%.",
+         "r + floating share * shock", "effective_interest_rate (FY25); floating share rows; credit_rate_shock_bp"),
+        ("What about PIF support and the rating gap, Baa1 versus baa3?",
+         "PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. As I understand it, Baa1 would be Moody's final rating and baa3 its standalone view of the company, so the gap would reflect expected support. "
+         "I have not sourced the Moody's note or PIF's stake (NOT_FILLED; Moody's rating action via Argaam, and the FY25 annual report), so I would confirm both before relying on this. My model gives no credit for support: it is a standalone cash view.",
+         "not modeled", "NOT_FILLED: Moody's rating action; FY25 annual report"),
+        ("What does the model ignore?",
+         "It ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. "
+         "It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the FY25 balance sheet because H1-26 is still pending.",
+         "scope statement", "docs/decisions.md sections 21, 23, 24"),
+        ("Why should I trust your numbers?",
+         "Every input sits in one file with its source and page, the code has no hard-coded financial numbers, and tests pin each published result. The same seed gives the same results every run. "
+         "The limits are that I have not machine-recalculated the Excel file in a spreadsheet engine, and the extracted inputs still need a check against the PDFs.",
+         "repo controls", "inputs/assumptions.csv; tests/; TIER1_REPORT.md"),
+        ("What would you do next?",
+         "First, move to the H1-26 balance sheet and source covenants, swaps and the sovereign support case. Then add EBITDA from new capacity with a capex schedule by project, since a flat number is my weakest input. "
+         "Then I would replace permanent price shocks with a mean-reverting price model if the data supports it, and add input costs that move with DAP.",
+         "plan, no numbers", "maaden-build-plan.md"),
+    ]
+
+
+def main():
+    c = json.loads((ROOT / "results" / "credit.json").read_text())
+    items = qa_items(c)
+    lines = ["# Interview Q&A: JPMorgan Global Corporate Banking", "",
+             "Generated by `scripts/build_interview_qa.py` from `results/credit.json`. SAR m unless stated. Source rows are `key (period)` in `inputs/assumptions.csv`. NOT_FILLED means the fact is not sourced in this repo.", ""]
+    for i, (q, a, formula, source) in enumerate(items, 1):
+        lines += [f"## {i}. {q}", "", a, "", f"- Formula: {formula}", f"- Source: {source}", ""]
+    (ROOT / "docs" / "interview_qa.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    print(f"wrote docs/interview_qa.md ({len(items)} questions)")
+
+
+if __name__ == "__main__":
+    main()
