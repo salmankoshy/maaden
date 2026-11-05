@@ -153,3 +153,18 @@ def test_interview_qa_generated_from_results():
     for phrase in ("management ceiling", "sukuk", "refinanced", "Baa1", "swap"):
         assert phrase in text
     assert re.search(r"\bcovenant\b", text)
+
+
+def test_draft_report_sections_and_marking():
+    import json
+    import sys
+    from pathlib import Path
+    root = Path(credit.__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "scripts"))
+    import build_draft_report as dr
+    t = dr.text(json.loads((root / "results" / "credit.json").read_text()),
+                json.loads((root / "results" / "results.json").read_text()))
+    heads = ["Problem & motivation", "Data", "Analytic methods", "Model", "Simulation design", "Preliminary results",
+             "Limitations", "Further work"]
+    assert [h[3:] for h in t.splitlines() if h.startswith("## ")] == heads
+    assert t.count("PRELIMINARY") >= 10
