@@ -30,8 +30,10 @@ def test_cover_and_liquidity(inp):
 
 def test_rate_sensitivity(inp):
     m = credit.metrics(inp)
-    assert round(m["floating_share"], 4) == 0.8259
-    assert m["rate_shock_cost"] == pytest.approx(268.7, abs=0.1)
+    # Note 46.1.2 p.192: variable-rate borrowings 22,885.19 of principal 32,528.83 (sukuk and SIDF fixed)
+    assert round(m["floating_share"], 4) == 0.7035
+    assert m["floating_share"] * inp["principal"] == pytest.approx(22885.19, abs=0.05)
+    assert m["rate_shock_cost"] == pytest.approx(228.85, abs=0.1)
 
 
 def test_maturity_profile(inp):
@@ -149,7 +151,8 @@ def test_interview_qa_generated_from_results():
     assert len(items) == 31
     assert all(len(i) == 4 and all(i) for i in items)
     text = " ".join(i[1] for i in items)
-    assert "NOT_FILLED" in text
+    assert "no interest rate swaps" in text.lower() or "none were held" in text  # Note 46.1.2, was NOT_FILLED
+    assert any("Note 46.1.2" in i[3] for i in items)
     for phrase in ("management ceiling", "sukuk", "refinanced", "Baa1", "swap"):
         assert phrase in text
     assert re.search(r"\bcovenant\b", text)
@@ -173,5 +176,8 @@ def test_draft_report_sections_and_marking():
     assert len(paths) >= 60
     for p in paths:
         dr.resolve(c, p)  # every cited number points at a real key
-    assert dr.slides(c).count("## ") == 8
+    assert 8 <= dr.slides(c).count("## ") <= 10
+    for p in re.findall(r"`([^`]+)`", dr.slides(c).split("## 1.")[1]):
+        if p.startswith(("passthrough", "overnight", "metrics", "breakeven")):
+            dr.resolve(c, p)  # slide support keys resolve too
 

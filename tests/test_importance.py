@@ -44,3 +44,21 @@ def test_is_and_crude_agree_within_combined_ci_at_200k(ctx, x):
 def test_crude_conforms_below_five_percent_only_for_the_higher_level(ctx):
     inp, model = ctx
     assert imp.crude(0.0, inp, model, 5.0, 200_000, np.random.default_rng(9), model["z"])["hi"] < 0.05
+
+
+def test_multilevel_ce_finds_rare_breach_when_pilot_has_none():
+    """At pass-through 0.5 and zero capex the 1,000-path pilot has no breaches; multi-level CE still finds a shift
+    and IS gives a positive estimate with a finite SE."""
+    import numpy as np
+    from src import credit, credit_mc, importance
+    from src.inputs import Assumptions
+    a = Assumptions()
+    inp, m = credit.load_inputs(a), credit_mc.load_model(a, beta=0.5)
+    x = inp["thresholds"]["high"]
+    rng = np.random.default_rng([42, 41])
+    one_step = importance.shift_from_pilot(0.0, inp, m, x, 1000, np.random.default_rng([42, 41]))
+    assert not np.any(one_step)
+    mu = importance.shift_from_pilot(0.0, inp, m, x, 1000, rng, a.num("on_is_ce_rho"), a.num("on_is_ce_max_iter"))
+    assert np.abs(mu).sum() > 0
+    r = importance.estimate(0.0, inp, m, x, mu, 20000, np.random.default_rng(7), 1.96)
+    assert r["p"] > 0 and r["se"] > 0 and r["share_breach_under_shift"] > 0.01

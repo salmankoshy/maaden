@@ -4,7 +4,7 @@ Credit model for Ma'aden. Course project, INDENG 174. Plan: [maaden-build-plan.m
 
 ## What's built
 
-Capex is a flat annual amount over 2026-2030 in every item; results are reported across a capex grid. Overnight items (Q2-Q14) are recomputed by `python scripts/run_all.py --full`; their results are under `overnight` in `results/credit.json`.
+Capex is a constant annual amount over 2026-2030 in every item; results are reported across a capex grid, and 2026 guidance is a marker, not a forecast. Cost pass-through (the share of a revenue change that reaches EBITDA) is an axis: results are shown at 0.5, 0.75 and 1.0, where 1.0 means costs are fixed (a stress). Overnight items (Q2-Q13) are recomputed by `python scripts/run_all.py --full` at those three values; results are under `overnight` in `results/credit.json` (pass-through 1.0 at the plain key, others with a `__beta0.50` / `__beta0.75` suffix).
 
 | Item | What | Code | Status |
 |---|---|---|---|
@@ -20,12 +20,15 @@ Capex is a flat annual amount over 2026-2030 in every item; results are reported
 | Q7 | Black-76 zero-cost aluminium collar | `src/options.py, src/collar.py` | built |
 | Q8 | Asian collar, geometric control variate | `src/options.py` | built |
 | Q9 | Capex deferral policy grid | `src/policy_sim.py` | built |
-| Q10 | Compound Poisson export outages | `src/disruption.py` | built; event citations TODO |
+| Q10 | Compound Poisson export outages; grid informed by cited events | `src/disruption.py, inputs/disruption_events.csv` | built |
 | Q11 | Vasicek (SOFR proxy) and pay-fixed swap | `src/rates.py` | built |
-| Q12 | KN + subset selection; frontier at 5%: no policy infeasible (zero-capex p 5.04%), 75% collar SAR 494m | `src/optimize.py` | built |
+| Q12 | KN + subset selection; frontier at 5%: no policy infeasible (zero-capex p 5.04%), 75% collar SAR 473m | `src/optimize.py` | built |
 | Q13 | Variance-reduction summary at equal n | `src/vr_summary.py` | built |
 | Q14 | Excel Policies and Frontier value sheets | `src/credit_xlsx.py` | built |
 | Q15 | Draft report, slides outline, interview Q&A, decisions | `scripts/build_*.py, docs/` | draft |
+| Pass-through | Cost pass-through axis 0.5-1; zero-capex breach 0.00% / 0.29% / 5.22% at 0.50, 0.75, 1.00; regression finding | `src/passthrough.py, src/credit_passthrough.py` | built |
+| Debt | Currency split (Note 35.11), floating share from Note 46.1.2 | `src/credit.py` | built |
+| Final | Final report, credit memo, video script, slides | `scripts/build_final_docs.py, scripts/build_slides.py` | draft; prose to be rewritten by the owner |
 
 ## Credit core (deterministic, FY25 audited base)
 
@@ -39,19 +42,19 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 | EBITDA fall to reach 2.5x / 3.0x | 46.5% / 55.4% |
 | Interest cover, on borrowings interest / on total finance cost | 8.76x / 7.44x |
 | Liquidity (cash + time deposits + undrawn facilities) | 25,252.97 |
-| Floating share of principal | 82.6% |
+| Floating share of principal | 70.4% |
 
 **Breakeven capex.** Constant annual capex over 2026-2030 at which end-2030 net debt / EBITDA crosses the threshold (SAR m per year). 2026 guidance is 15,500; holding it flat is an assumption.
 
 | EBITDA scenario | Breakeven at 2.5x | Breakeven at 3.0x | First breach year at 3.0x | 3.0x with +100 bp on floating share |
 |---|---|---|---|---|
-| FY25 EBITDA flat | 15,639 | 17,113 | 2030 | 16,817 |
-| x0.9 | 13,528 | 14,855 | 2030 | 14,571 |
-| x0.8 | 11,416 | 12,596 | 2030 | 12,325 |
+| FY25 EBITDA flat | 15,639 | 17,113 | 2030 | 16,861 |
+| x0.9 | 13,528 | 14,855 | 2030 | 14,613 |
+| x0.8 | 11,416 | 12,596 | 2030 | 12,365 |
 
 2026 capex guidance (SAR 15,500m) sits about 10% below the 3.0x breakeven of SAR 17,113m.
 
-**Rate sensitivity.** +100 bp on the floating share costs SAR 268.7m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,817. Applied to all debt it would be 16,755.
+**Rate sensitivity.** +100 bp on the floating share costs SAR 228.9m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,861. Applied to all debt it would be 16,755.
 
 **Maturity wall.** 23.4% of principal falls due in 2030.
 
@@ -88,7 +91,7 @@ Funding is capped at today's stock of 25,252.97 (SAR m). A funding gap is flagge
 
 | Capex (SAR m a year) | P(funding gap by 2030), 95% CI, stochastic paths |
 |---|---|
-| 10,000 | 11.2% [10.6, 11.8] |
+| 0 | 0.0% [0.0, 0.0] |
 | 15,500 | 46.5% [46.2, 46.9] |
 | 22,000 | 83.1% [82.5, 83.8] |
 
@@ -96,7 +99,7 @@ Full grid: [results/tables/credit_mc_capex_grid.csv](results/tables/credit_mc_ca
 
 ### Stochastic layer (Tier 2)
 
-The same waterfall, run on 10,000 antithetic paths (seed 42) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: aluminum 0.159, dap 0.235, gold 0.123. Each commodity moves its segment's EBITDA on FY25 production with costs fixed.
+The same waterfall, run on 10,000 antithetic paths (seed 42) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: aluminum 0.159, dap 0.235, gold 0.123. Each commodity moves its segment's EBITDA on FY25 production. The table below is at pass-through 1.0 (costs fixed, the stress case); `docs/draft_report.md` shows 0.5, 0.75 and 1.0 side by side, and `results/figures/credit_passthrough.png` the full axis.
 
 | Capex (SAR m a year) | Threshold | P(L_2030 > x), 95% CI | P(max L > x), 95% CI |
 |---|---|---|---|
@@ -115,7 +118,7 @@ Breach curve, capex held at 2026 guidance (assumption): [figure](results/figures
 
 - Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. Unit-root tests do not reject this, but they have low power (`docs/decisions.md` section 25).
 - No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
-- Fixed costs: input costs do not move with product prices, and FY25 production is held constant, so there is no natural hedge and no volume response.
+- Pass-through is not estimated: quarterly regressions cannot pin it (`passthrough_regression`), so results span 0.5 to 1.0. FY25 production is held constant, so there is no volume response.
 - Refinancing is assumed, as in the deterministic core.
 - Sigma is monthly volatility x sqrt(12), which is below the 12-month volatility in the same data (`docs/decisions.md` section 25). Each annual price is one GBM step used as a full-year average.
 - DAP returns have fat tails; normality is rejected for DAP but not for aluminium or gold.
@@ -142,7 +145,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25 (H1-26 balance sheet not yet obtained).
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git aae415d)
+### Results (seed 42, git 5a69819)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 

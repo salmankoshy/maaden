@@ -48,19 +48,19 @@ Not built. The credit core uses a flat annual capex grid with no project schedul
 
 ## 12. Waterfall: $\phi$, $C_{\min}$, refinancing
 
-phi, the floating share, is 1 - fixed_rate_share = sukuk over principal (input row), used by the +100 bp shock (section 21) and the Vasicek item (section 38). C_min, a minimum cash balance, is not modeled: cash and time deposits are held at the 31-Dec-25 level, and every deficit is borrowed. All maturities are refinanced at the same all-in rate; the funding-gap test (section 24) is the check on whether that is plausible against the liquidity stock.
+phi, the floating share, is 1 - fixed-rate borrowings / principal (FY25 FS Note 46.1.2; sukuk and SIDF are fixed, section 53; until 2026-11-13 it was the sukuk only), used by the +100 bp shock (section 21) and the Vasicek item (section 38). C_min, a minimum cash balance, is not modeled: cash and time deposits are held at the 31-Dec-25 level, and every deficit is borrowed. All maturities are refinanced at the same all-in rate; the funding-gap test (section 24) is the check on whether that is plausible against the liquidity stock.
 
 ## 13. Tax: effective rate definition (zakat + tax over profit before zakat and tax)
 
-tau_eff = (zakat - income tax credit + severance fee) / profit before zakat and tax, FY25, from the inputs row `tau_eff`. It is applied to max(EBITDA - D&A - interest, 0): no loss carry-forward and no deferred tax. Including the severance fee (a mining levy) roughly sextuples the rate against the ex-severance figure in the row's note. Because the severance fee is not strictly a profit tax, applying it to profit is an approximation; Salman should confirm whether to keep it in tau or move it into costs.
+tau_eff = (zakat - income tax credit + severance fee) / profit before zakat and tax, FY25, from the inputs row `tau_eff`. It is applied to max(EBITDA - D&A - interest, 0): no loss carry-forward and no deferred tax. Including the severance fee (a mining levy) roughly sextuples the rate against the ex-severance figure in the row's note. Because the severance fee is not strictly a profit tax, applying it to profit is an approximation; Owner decision (2026-11-13): keep it in tau (income-based); fixed-charge sensitivity in section 48.
 
 ## 14. Natural hedge: market-linked vs administered input costs
 
-Not built. Costs are fixed in every model, so a fall in product prices reaches EBITDA in full, with no offset from cheaper inputs (gas, sulphur, ammonia, alumina, power). That is the main structural reason the zero-capex breach probability is near 5% (section 39). Splitting costs into market-linked and administered parts needs cost-line data and input price series that are NOT_FILLED (Integrated Report 2025 segment cost notes; Pink Sheet sulphur and natural gas).
+Not built. Costs are fixed in every model, so a fall in product prices reaches EBITDA in full, with no offset from cheaper inputs (gas, sulphur, ammonia, alumina, power). That is the main structural reason the zero-capex breach probability is near 5% (section 39). Final build: costs are now an axis (pass-through beta, section 43); fixed costs are the beta = 1.0 stress. Splitting costs into market-linked and administered parts needs cost-line data and input price series that are NOT_FILLED (Integrated Report 2025 segment cost notes; Pink Sheet sulphur and natural gas).
 
 ## 15. Disruption scenario parameters and sources
 
-See section 37. Rates {0, 0.1, 0.25, 0.5} a year, mean durations {1, 3, 6} months and haircuts {25, 50%} form an analyst scenario grid, not a calibrated frequency. Historical event citations TODO (Salman); candidate events to check, not verified here: Red Sea shipping disruption and any disclosed plant or port outages.
+See section 37. Rates {0, 0.1, 0.25, 0.5} a year, mean durations {1, 3, 6} months and haircuts {25, 50%} form an analyst scenario grid, not a calibrated frequency. Superseded by section 49: events cited in `inputs/disruption_events.csv`; a 12-month mean was added.
 
 ## 16. Collar strike reference (model-implied forward, zero cost)
 
@@ -228,11 +228,11 @@ The decision is taken at the start of each year on last year's leverage, using F
 
 ## 37. Disruption module (Q10)
 
-Compound Poisson events per commodity, independent across aluminium and DAP and independent of prices. Gaps and durations are pre-drawn at unit scale and then scaled, so a change in lambda or mean moves the same events rather than drawing new ones. Duration has a chosen mean with exponential or symmetric triangular shape on (0, 2 x mean). Overlaps add and a year caps at 12 months; events are cut at 2030. Lost EBITDA is haircut x outage share of year x sensitivity x realized price: lost revenue with costs held fixed, which is the severe end, since some variable cost would fall. No insurance, inventory drawdown or rerouting. The grid is a scenario grid, not a calibrated frequency. Historical event citations TODO (Salman).
+Compound Poisson events per commodity, independent across aluminium and DAP and independent of prices. Gaps and durations are pre-drawn at unit scale and then scaled, so a change in lambda or mean moves the same events rather than drawing new ones. Duration has a chosen mean with exponential or symmetric triangular shape on (0, 2 x mean). Overlaps add and a year caps at 12 months; events are cut at 2030. Lost EBITDA is haircut x outage share of year x sensitivity x realized price: lost revenue with costs held fixed, which is the severe end, since some variable cost would fall. No insurance, inventory drawdown or rerouting. The grid is a scenario grid, not a calibrated frequency. Historical events are cited in section 49.
 
 ## 38. Floating-rate risk (Q11)
 
-Vasicek is fitted by OLS AR(1) to monthly-mean SOFR, April 2018 to October 2026. That is over five years, so DFF is reported only as a comparison. Blank SOFR days are holidays and are left out of the monthly mean; November 2026 is partial and is left out. The start state is December 2025, the balance date; the reference level is the FY25 mean, because the FY25 effective rate already embeds that level. All-in rate = effective rate + floating share x (short rate - FY25 mean). The floating share is 1 - fixed_rate_share from inputs, and it assumes all non-sukuk debt reprices with the short rate at once. Each model year uses the mean of its monthly rates. Rates are independent of commodity prices, which is a simplification: no fitted link is used. Vasicek allows negative rates, there is no floor, and the share of paths that touch zero is reported.
+Vasicek is fitted by OLS AR(1) to monthly-mean SOFR, April 2018 to October 2026. That is over five years, so DFF is reported only as a comparison. Blank SOFR days are holidays and are left out of the monthly mean; November 2026 is partial and is left out. The start state is December 2025, the balance date; the reference level is the FY25 mean, because the FY25 effective rate already embeds that level. All-in rate = effective rate + floating share x (short rate - FY25 mean). The floating share is 1 - fixed_rate_share from inputs, (70.4% since section 53: all debt except the sukuk and SIDF loans), and it assumes that share reprices with the short rate at once. Each model year uses the mean of its monthly rates. Rates are independent of commodity prices, which is a simplification: no fitted link is used. Vasicek allows negative rates, there is no floor, and the share of paths that touch zero is reported.
 
 Swap: a share of floating debt pays the 5-year annual-pay par rate from the Vasicek closed form with market price of risk 0, because there is no swap curve in the inputs. So the swap is fair under the fitted model apart from the path-dependent debt balance. The swapped notional moves with debt and has no margin, CSA or credit charge. Proxy flag: Ma'aden's debt is mostly SAR (SAIBOR). The peg links them, but the SAIBOR-SOFR spread is not modeled.
 
@@ -261,4 +261,77 @@ The two sheets hold values copied from results/overnight, with a "not live" labe
 
 ## 42. Draft documents (Q15)
 
-The draft report and slides outline are generated by `scripts/build_draft_report.py`, and each number is printed with its credit.json key path; a test resolves every cited path. Interview answers and the README table are generated in the same way, so the documents cannot drift from the results. All are marked DRAFT: the wording is the agent's, and Salman should rewrite the prose in his own voice before submission.
+The draft report and slides outline are generated by `scripts/build_draft_report.py`, and each number is printed with its credit.json key path; a test resolves every cited path. Interview answers and the README table are generated in the same way, so the documents cannot drift from the results. All are marked DRAFT: the wording is the agent's, and Salman should rewrite the prose in Salman's own voice before submission.
+
+## 43. Pass-through axis instead of a fixed-cost base (final build, 2026-11-13)
+
+Problem: Tier 2 held segment costs fixed, so every dollar of price move reached EBITDA (pass-through beta = 1). DAP volatility alone then put zero-capex breach near 5% (section 39). That is a property of the cost assumption, not of the balance sheet.
+
+Tried first: estimate beta per segment by OLS of quarterly segment EBITDA on realized price x production x FX, Q1-25..Q2-26 (`src/passthrough.py`, `credit.json` key `passthrough_regression`). Result: not identifiable. Aluminium 0.65 [-0.32, 1.63] on 6 quarters; phosphate 1.52 [-2.13, 5.17] on 4; gold 0.83 [-0.05, 1.72] on 4. The phosphate point estimate is above 1 and its price-only version is negative, because Q2-26 DAP volume fell 28% while price rose (Hormuz, section 49): DAP price-only -0.78 [-2.43, 0.88] (95% t-intervals, 2-4 residual degrees of freedom). Every price x volume interval contains 1, so the data cannot reject costs being fixed, and cannot reject much lower values either.
+
+Decision (owner, 2026-11-13): beta is an axis, not an estimate. Every Tier 2 result is reported on beta in {0.5, ..., 1.0} (`passthrough.surface_high`), with full result blocks at 0.5, 0.75 and 1.0 (`passthrough.by_beta`) shown side by side. beta = 1.0 is the fixed-cost stress and stays at the legacy keys (`stochastic.*`, `overnight.qN`); other passes are `overnight.qN__beta0.50` etc. All beta values share the same pre-drawn shocks, so differences across beta are paired (`passthrough.zero_capex_paired_diff_high`).
+
+Why 0.5 at the low end: roughly where the aluminium regression centres, leaving room for input costs (sulphur, ammonia, alumina, power) that move with product prices. A judgement, not an estimate. Sourcing the cost-of-sales split from the FY25 notes is the further work that would replace the axis with a number.
+
+Implementation: `credit_mc.load_model(beta=...)` sets `sens = beta x rev_sens` and keeps `rev_sens`, the revenue slope. Collars still settle on `q_fx`. One off-axis case puts gold at 1.0 with the other two at beta (`passthrough.sensitivity.gold_beta_1`), because gold costs do not plausibly move with the gold price.
+
+## 44. Disruption losses use the revenue slope at every beta
+
+An outage removes volume. While a plant or port is shut its costs mostly continue, so lost revenue is lost EBITDA whatever beta is. `disruption.lost_ebitda` uses `rev_sens`, not `sens`. This keeps the module at its documented severe end; a test checks the loss is identical at beta 0.5 and 1.0.
+
+## 45. Debt currency split (Note 35.11)
+
+Rows `debt_ccy_usd_m` and `debt_ccy_currency` (FY25 FS Note 35.11, p.183, checked against `source/integrated_report_2025.pdf`). Drawdown balances in USD m: PIF 1,422.15, GOSI 994.37, financial institutions 159.09 (USD); Murabaha 3,244.77, SIDF 1,061.33, Murabaha working capital 253.33, Wakala 28.99 (SAR); sukuk 1,510.31.
+
+The note labels the sukuk row "(SAR)". Note 35.6(b) on the same page says the group issued USD 1.5bn of international sukuk in February 2025 (USD 750m at 5.25% due 2030, USD 750m at 5.50% due 2035) and redeemed the SAR 3,500m SAIBOR sukuk. 1,510.31 matches USD 1.5bn, and the 2024 column's 933.33 matches SAR 3,500m, so the "(SAR)" label looks carried over from 2024. Owner decision: classify the sukuk as USD. Result: 47.1% USD and 52.9% SAR of drawn debt; of floating debt (sukuk and SIDF fixed, section 53), 42.2% USD and 57.8% SAR (`credit.json` key `debt_currency`). The rounded rows sum to 8,674.34 against the stated 8,674.36; the stated total x 3.75 equals `debt_principal_total` within 0.1.
+
+pdftotext puts the note's values on the wrong lines; rows were mapped by the order of the 8 labels and the 8 FY25 values.
+
+## 46. Floating-rate driver: SOFR as the common factor
+
+The whole floating share is driven by one SOFR-fitted Vasicek path (section 38). 42% of floating debt is USD and reprices on SOFR-type rates directly; 58% is SAR and reprices on SAIBOR. The riyal is pegged at 3.75 (SAMA statement, `fx_sar_per_usd` source), so SAMA policy rates follow the Fed and SAIBOR moves with SOFR; the spread between them is not modeled. FRED has no Saudi interbank series (the OECD-style ID returned 404 on 2026-11-13); SAIBOR history is published by SAMA and LSEG and is not in the repo. Stated as a limitation.
+
+## 47. Drift: zero nominal
+
+Decision (owner, 2026-11-13): zero nominal drift. Zero real drift needs an expected-inflation input, and `pi_expected_inflation` is a PLACEHOLDER that may not feed a published number. Zero nominal drift is a small negative real drift, slightly conservative for a credit view.
+
+## 48. Severance fee: kept in tau_eff, with a fixed-charge sensitivity
+
+Base keeps the severance fee inside tau_eff (section 13; owner decision: it is income-based). Unsourced caveat raised in planning: if part of the fee is a royalty on mineral value, it does not fall to zero when profit does. Sensitivity `passthrough.sensitivity.severance_fixed`: the FY25 fee (1,258.03) as a fixed annual charge, with tau on income recomputed without it (2.43%). Owner to confirm the fee's legal basis.
+
+## 49. Disruption grid: cited events (replaces the TODO in sections 15 and 37)
+
+`inputs/disruption_events.csv` holds four rows, each with dates, a quoted measured effect, URL and retrieval date:
+- Tanker War, May 1981 to Aug 1988 (Strauss Center): commercial shipping -25%, at most 2% of ships disrupted.
+- Red Sea / Bab el-Mandeb, Nov 2023 to Nov 2025 (BIMCO and Clarksons via SWZ Maritime): Suez DWT transits 51-64% below 2023 in every quarter since 2024, still 60% down in January 2026.
+- Strait of Hormuz, from 28 Feb 2026, ongoing at retrieval (Wikipedia, secondary): tanker traffic near zero at first; oil flows 82% of pre-war by 21 Oct 2026.
+- Ma'aden in 2026 (Quantum Commodity Intelligence; production numbers match the Q2-26 release p.1): Q2-26 DAP output -28% YoY, ammonia -64%, ammonia guidance withdrawn, exports through Hormuz "opportunistic".
+
+Mapping: haircut 0.25 matches DAP -28% and the Tanker War -25%; 0.5 matches the Red Sea transit fall. All three events lasted longer than the old 6-month maximum mean, so a 12-month mean was added (`on_dis_means`). The rate lambda stays an uncited scenario grid: three events in 45 years cannot be fitted. The duration law (exponential vs triangular) is a model-risk comparison with no citation.
+
+Consequence beyond the grid: the model starts from FY25, before the 2026 Hormuz closure. Q1-Q2 2026 actuals already contain its effect. The disruption module is a scenario overlay on that start, not a forecast of the current event.
+
+## 50. Importance sampling when the pilot has no breaches
+
+At beta 0.5 the zero-capex event is so rare that a 1,000-path pilot has no breaches, and the one-step cross-entropy shift (section 31) is undefined. Q4 now uses multi-level cross-entropy (Rubinstein and Kroese): each round raises the level to the (1 - rho) quantile of max leverage, capped at the threshold, and updates the shift with likelihood-ratio weights over the elite paths (`on_is_ce_rho` 0.1, `on_is_ce_max_iter` 10). When the pilot already has breaches the one-step shift is used unchanged, so beta = 1.0 results do not move.
+
+## 51. Outputs written to a chosen directory
+
+`run_all.py --out-dir PATH` (or `MAADEN_OUT_DIR`) writes every output under PATH. Tests use a temp dir, so `pytest` no longer rewrites `results/`. The Excel file is saved with fixed timestamps (`price_anchor_date`), so reruns give identical bytes. The overnight cache is read from the output dir if present, else from the committed `results/overnight`.
+
+## 52. Literals moved out of code
+
+The Q4 limit, Q5 curve capex points, Q5 percentiles, Q13 collar ratio, Q2 figure capex points and the Excel ROIC filter now come from `assumptions.csv` (`on_opt_limit`, `on_curve_capex_points`, `credit_mc_ebitda_percentiles`, `on_vr_collar_ratio`, `on_tail_figure_capex`, `on_opt_roic`). The Tier 2 capex grid now starts at 0 (`credit_mc_capex_low`, was 10,000), because the frontier sits below 10,000.
+
+## 53. Floating share corrected to the interest rate risk note
+
+Until 2026-11-13 the model treated everything except the sukuk as floating (`fixed_rate_share` 0.1741, floating 82.6%). That was an analyst assumption ("other facilities floating"), not a filing number. FY25 FS Note 46.1.2 (p.192) states it directly: fixed-rate borrowings 9,643.64 and variable-rate borrowings 22,885.19 (SAR m), summing to `debt_principal_total`. Fixed minus the sukuk (5,663.64) is 3,980.00, which is the SIDF balance (USD 1,061.33m x 3.75) to the riyal, so SIDF loans are fixed-rate too. The same note says no interest rate swaps were held at 31 December 2025 (`interest_rate_swaps_held`).
+
+Change: `credit.floating_share` = 1 - `fixed_rate_borrowings` / principal = 70.4%. This lowers the 100 bp shock cost from 268.7 to 228.85 a year and moves `breakeven_capex_shock_floating`, Q11 (rate risk and swaps) and the Q12 frontier (its swap configs and Vasicek rate). All other beta = 1.0 results are unchanged from credit-core. Plain reason: the audited note gives the number, so the assumption goes.
+
+
+## 54. Zero-hit intervals and checked claims in generated documents
+
+A normal-approximation CI on a proportion with zero hits is [0, 0], which claims certainty. Every such estimate merged into `credit.json` (Tier 2 and all overnight items) now carries the rule-of-three upper bound 3/n (`zero_hit_bound_k`) and a `zero_hit_bound` flag (`report_utils.zero_hit_bounds`). The cached overnight files keep the raw [0, 0]; the bound is applied when they are merged.
+
+Generated documents state some qualitative claims ("zero-capex breach rises with pass-through", "only deferral moves breach by more than a point", "the curves cross at high capex"). Each is checked against the numbers by `claim()` in `scripts/build_draft_report.py` before the text is written; if a rerun breaks one, the build stops instead of printing a sentence the results no longer support.

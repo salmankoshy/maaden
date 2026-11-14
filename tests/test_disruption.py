@@ -91,7 +91,7 @@ def test_lost_ebitda_identity_for_one_commodity_year(ctx):
     d["aluminum"]["u"][:, 0] = 0.5
     lost = dis.lost_ebitda(P, model, d, 1.0, 12.0 / np.log(2), "exponential", 0.25, T, 12)
     # Duration exp median = mean ln 2 = 12 months, starting at time 0: all of year 0 at 25% haircut.
-    np.testing.assert_allclose(lost[:, 0], 0.25 * model["sens"][0] * P[:, 0, 0])
+    np.testing.assert_allclose(lost[:, 0], 0.25 * model["rev_sens"][0] * P[:, 0, 0])
     np.testing.assert_allclose(lost[:, 1:], 0.0, atol=1e-9)
 
 

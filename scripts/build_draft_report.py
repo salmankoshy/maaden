@@ -1,11 +1,15 @@
 """Generate docs/draft_report.md and docs/slides_outline.md from results/credit.json. Numbers are read, never typed:
-each one is printed with the credit.json key path it came from."""
+each one is printed with the credit.json key path it came from. Results are shown at three pass-through values side by
+side (decisions.md section 43). Qualitative claims are checked against the numbers with claim(); a failed check stops
+the build instead of printing a sentence the results no longer support."""
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = re.compile(r'\.?([A-Za-z_]\w*)|\[(\d+)\]|\["([^"]+)"\]')
+BETAS = ("0.50", "0.75", "1.00")
+LEGACY = "1.00"
 
 
 def resolve(c, path):
@@ -15,11 +19,48 @@ def resolve(c, path):
     return v
 
 
+def claim(cond, what):
+    if not cond:
+        raise AssertionError(f"claim no longer supported by results: {what}")
+
+
+def ov(name, b):
+    """Key path of an overnight item at pass-through b (beta 1.0 keeps the legacy key)."""
+    return f"overnight.{name}" if b == LEGACY else f'overnight["{name}__beta{b}"]'
+
+
+def bb(b):
+    return f'passthrough.by_beta["{b}"]'
+
+
+def fmt(v, kind):
+    if v is None:
+        return "infeasible"
+    if kind == "sar":
+        return f"SAR {v:,.0f}m"
+    if kind == "bn":
+        return f"{v / 1e3:,.1f}bn"
+    if kind == "pct":
+        return f"{100 * v:.2g}%" if 0 < abs(v) < 1e-4 else f"{100 * v:.2f}%"
+    if kind == "pct1":
+        return f"{100 * v:.1f}%"
+    if kind == "pts":
+        return f"{100 * v:+.2f} pts"
+    if kind == "x":
+        return f"{v:.2f}x"
+    if kind == "raw":
+        return str(v)
+    return f"{v:,.3g}" if abs(v) < 100 else f"{v:,.0f}"
+
+
 class Cite:
-    """cite(path, kind) formats the value at path and appends the path. kind: 'sar' (SAR m), 'pct', 'pts', 'x', 'num', 'raw'."""
+    """cite(path, kind) formats the value at path and appends the path. kind: see fmt()."""
 
     def __init__(self, c):
         self.c = c
+
+    def v(self, path):
+        return resolve(self.c, path)
 
     def find(self, path, **match):
         rows = resolve(self.c, path)
@@ -29,143 +70,255 @@ class Cite:
         return f"{path}[{hits[0]}]"
 
     def __call__(self, path, kind="num"):
-        v = resolve(self.c, path)
-        if v is None:
-            text = "infeasible"
-        elif kind == "sar":
-            text = f"SAR {v:,.0f}m"
-        elif kind == "pct":
-            text = f"{100 * v:.2f}%"
-        elif kind == "pts":
-            text = f"{100 * v:+.2f} pts"
-        elif kind == "x":
-            text = f"{v:.2f}x"
-        elif kind == "raw":
-            text = str(v)
-        else:
-            text = f"{v:,.3g}" if abs(v) < 100 else f"{v:,.0f}"
-        return f"{text} [`{path}`]"
+        return f"{fmt(resolve(self.c, path), kind)} [`{path}`]"
 
     def ci(self, path, kind="pct", mean="p"):
         """Point with its CI: path is a dict holding mean, lo and hi."""
         return f"{self(f'{path}.{mean}', kind)}, 95% CI {self(f'{path}.lo', kind)} to {self(f'{path}.hi', kind)}"
 
+    def cic(self, path, kind="pct", mean="p"):
+        """Compact: point (lo to hi) with one citation of the CI object."""
+        d = resolve(self.c, path)
+        return f"{fmt(d[mean], kind)} ({fmt(d['lo'], kind)} to {fmt(d['hi'], kind)}) [`{path}`]"
+
     def diff(self, path, kind="pts"):
         return self.ci(path, kind, "diff")
 
 
+def btable(rows, first="Result"):
+    out = [f"| {first} | " + " | ".join(f"pass-through {float(b):.2f}" for b in BETAS) + " |", "|---|---|---|---|"]
+    out += [f"| {label} | " + " | ".join(f(b) for b in BETAS) + " |" for label, f in rows]
+    return "\n".join(out)
+
+
+class Keys:
+    """Row lookups shared by every generated document."""
+
+    def __init__(self, c):
+        self.c, self.n = c, Cite(c)
+        self.g = c["base"]["capex_guidance_2026"]
+
+    def hl(self, b, x=3.0):
+        return self.n.find(f"{bb(b)}.headline", threshold=x, capex=self.g) + ".any_year"
+
+    def tier2_frontier(self, b, lim="0.05"):
+        return f'{bb(b)}.frontier.high["{lim}"]'
+
+    def q12(self, b, hedge=0.0, trigger=None, defer=0.0, swap=0.0):
+        return self.n.find(f"{ov('q12_optimize', b)}.frontier", hedge=hedge, trigger=trigger, defer=defer, swap=swap)
+
+    def q7(self, b, capex, ratio=0.75):
+        return self.n.find(f"{ov('q7_collar', b)}.gbm.rows", capex=capex, ratio=ratio)
+
+    def q9(self, b, capex=16000.0):
+        return self.n.find(f"{ov('q9_deferral', b)}.rows", capex=capex, trigger=2.0, defer=0.5, roic=0.1)
+
+    def q10(self, b, capex=16000.0, lam=0.5, months=12.0, haircut=0.5, law="exponential"):
+        return self.n.find(f"{ov('q10_disruption', b)}.rows", capex=capex, mean_months=months, haircut=haircut, law=law,
+                           **{"lambda": lam})
+
+    def q11(self, b, swap=0.0, capex=16000.0):
+        return self.n.find(f"{ov('q11_rates', b)}.rows", capex=capex, swap_share=swap)
+
+    def q5(self, b, capex):
+        return self.n.find(f"{ov('q5_ou', b)}.rows", capex=capex)
+
+    def q3(self, b):
+        return self.n.find(f"{ov('q3_corporate', b)}.rows", capex=self.g)
+
+    def q4(self, b):
+        return f"{ov('q4_importance', b)}.rows_x3[0]"
+
+    def frontier_range(self, b, lim="0.05"):
+        """Tier 2 grid frontier: UCB-based s* (conservative) to LCB-based s* (optimistic)."""
+        f = self.tier2_frontier(b, lim)
+        n = self.n
+        if n.v(f"{f}.s_star_ucb") is None:
+            return f"infeasible at the UCB [`{f}.s_star_ucb`]; LCB-based {n(f'{f}.s_star_lcb', 'bn')}"
+        return f"{n(f'{f}.s_star_ucb', 'bn')} to {n(f'{f}.s_star_lcb', 'bn')}"
+
+    def checks(self):
+        """Qualitative claims made in the documents, checked here."""
+        n, g = self.n, self.g
+        z = {b: n.v(f"{bb(b)}.zero_capex.high.p") for b in BETAS}
+        claim(z["0.50"] <= z["0.75"] <= z["1.00"], "zero-capex breach rises with pass-through")
+        claim(n.v(f"{bb('1.00')}.zero_capex.high.lo") > 0.05 * 0.9, "zero-capex breach near or above 5% at pass-through 1.0")
+        claim(n.v(f"{bb('0.50')}.zero_capex.high.hi") < 0.01, "zero-capex breach below 1% at pass-through 0.5")
+        for b in BETAS:
+            f = n.v(f"{self.q12(b)}")
+            claim(f["gbm_0.1"] is not None and f["gbm_0.1"] < g, f"guidance above the 10% frontier at {b}")
+        claim(n.v(f"{self.q12('1.00')}")["gbm_0.05"] is None, "no-policy 5% frontier infeasible at pass-through 1.0")
+        hi_grid = {b: n.v(f"{bb(b)}.capex_grid.high") for b in BETAS}
+        top = {b: hi_grid[b][-1]["p"] for b in BETAS}
+        claim(top["0.50"] > top["1.00"], "curves cross: at the top of the grid lower pass-through breaches more")
+        q9 = {b: n.v(f"{self.q9(b)}.diff") for b in BETAS}
+        claim(q9["0.50"] < q9["0.75"] < q9["1.00"] < 0, "deferral helps more at lower pass-through")
+        q7 = {b: n.v(f"{self.q7(b, g)}.diff") for b in BETAS}
+        claim(all(abs(v) < 0.05 for v in q7.values()), "75% collar moves guidance breach by under 5 pts")
+        q10 = {b: n.v(f"{self.q10(b)}.diff") for b in BETAS}
+        claim(all(v > 0.2 for v in q10.values()), "year-long outages add more than 20 pts at 16bn")
+        for s in ("aluminum", "dap", "gold"):
+            r = n.v(f"passthrough_regression.segments.{s}.price_x_volume")
+            claim(r["lo"] < 0.5 and r["hi"] > 1.0, f"{s} price x volume interval contains 0.5 and 1.0")
+        for b in BETAS:
+            a, h = n.v(f"{self.q12(b)}")["gbm_0.05"], n.v(f"{self.q12(b, hedge=0.75)}")["gbm_0.05"]
+            claim(h is not None and h - (a or 0.0) < 600, f"75% collar moves the 5% frontier by under 600m at {b}")
+        return z
+
+
 def text(c, r=None):
-    n = Cite(c)
-    o = "overnight"
-    g = c["base"]["capex_guidance_2026"]
+    k = Keys(c)
+    n, g, o = k.n, k.g, "overnight"
+    k.checks()
     be = n.find("breakeven", scenario="flat", threshold=3.0)
     be20 = n.find("breakeven", scenario="minus20", threshold=3.0)
-    hl = n.find("stochastic.headline", threshold=3.0, capex=c["base"]["capex_guidance_2026"])
-    q2_0, q2_16 = n.find(f"{o}.q2_tail.rows", capex=0.0), n.find(f"{o}.q2_tail.rows", capex=16000.0)
-    q3 = n.find(f"{o}.q3_corporate.rows", capex=g)
-    q5 = n.find(f"{o}.q5_ou.rows", capex=0.0)
-    q5g = n.find(f"{o}.q5_ou.rows", capex=g)
-    q7 = n.find(f"{o}.q7_collar.gbm.rows", capex=g, ratio=0.75)
-    q7_0 = n.find(f"{o}.q7_collar.gbm.rows", capex=0.0, ratio=0.75)
-    q8 = n.find(f"{o}.q8_asian.rows", capex=16000.0, ratio=0.75)
-    q9 = n.find(f"{o}.q9_deferral.rows", capex=16000.0, trigger=2.0, defer=0.5, roic=0.1)
-    q10 = n.find(f"{o}.q10_disruption.rows", capex=16000.0, mean_months=6.0, haircut=0.5, law="exponential", **{"lambda": 0.5})
-    q10s = n.find(f"{o}.q10_disruption.rows", capex=16000.0, mean_months=1.0, haircut=0.25, law="exponential", **{"lambda": 0.1})
-    q11 = n.find(f"{o}.q11_rates.rows", capex=16000.0, swap_share=0.5)
-    q11f = n.find(f"{o}.q11_rates.rows", capex=16000.0, swap_share=0.0)
+    reg = "passthrough_regression.segments"
     q12 = f"{o}.q12_optimize"
-    f0 = n.find(f"{q12}.frontier", hedge=0.0, trigger=None, defer=0.0, swap=0.0)
-    fh = n.find(f"{q12}.frontier", hedge=0.75, trigger=None, defer=0.0, swap=0.0)
-    fs = n.find(f"{q12}.frontier", hedge=0.75, trigger=2.0, defer=0.5, swap=0.0)
     edge = f"{q12}.zero_capex_no_policy_large_sample"
     vol = f"{q12}.zero_capex_breach_by_volatility_source"
     q13 = f"{o}.q13_variance_reduction.rows"
     vr_a0 = n.find(q13, technique="antithetic", estimand="P(max L > 3x), capex 0")
     vr_ag = n.find(q13, technique="antithetic", estimand=f"P(max L > 3x), capex {g:.0f}")
     vr_cv = n.find(q13, technique="control variate", estimand="Asian put price, geometric control")
-    vr_is = n.find(q13, technique="importance sampling", estimand="P(max L > 3x), capex 0")
     vr_crn = n.find(q13, technique="CRN", estimand=f"P difference, capex {g + 500:.0f} vs {g:.0f}")
+    q8 = n.find(f"{o}.q8_asian.rows", capex=16000.0, ratio=0.75)
     fit = f"{o}.q5_ou.fit.hat.params"
     bt = f"{o}.q6_backtest.rolling"
+    sens = "passthrough.sensitivity"
+    dc = "debt_currency"
+    last = len(c["passthrough"]["by_beta"][LEGACY]["capex_grid"]["high"]) - 1
+
+    headline = btable([
+        ("P(max L > 3.0x), zero capex", lambda b: n.cic(f"{bb(b)}.zero_capex.high")),
+        (f"P(max L > 3.0x), capex {g / 1e3:.1f}bn a year (marker)", lambda b: n.cic(k.hl(b))),
+        ("Capex frontier at a 5% limit, Tier 2 grid (UCB to LCB)", lambda b: k.frontier_range(b, "0.05")),
+        ("Capex frontier at a 10% limit, Tier 2 grid", lambda b: k.frontier_range(b, "0.1")),
+        ("Q12 frontier at 5%, no policy", lambda b: n(f"{k.q12(b)}[\"gbm_0.05\"]", "bn")),
+        ("Q12 frontier at 5%, 75% aluminium collar", lambda b: n(f"{k.q12(b, hedge=0.75)}[\"gbm_0.05\"]", "bn")),
+        ("Q12 frontier at 10%, no policy", lambda b: n(f"{k.q12(b)}[\"gbm_0.1\"]", "bn")),
+        ("2030 EBITDA, P5 / P50 / P95 (SAR m)", lambda b: " / ".join(n(f"{bb(b)}.ebitda_2030_p5_p50_p95[{i}]") for i in range(3))),
+    ], "Tier 2 and Q12 (GBM)")
+    policies = btable([
+        (f"75% collar, capex {g / 1e3:.1f}bn", lambda b: n.cic(k.q7(b, g), "pts", "diff")),
+        ("75% collar, zero capex", lambda b: n.cic(k.q7(b, 0.0), "pts", "diff")),
+        ("Defer 50% above 2.0x, capex 16bn", lambda b: n.cic(k.q9(b), "pts", "diff")),
+        ("Outages 0.5/yr, 12-month mean, 50% haircut, 16bn", lambda b: n.cic(k.q10(b), "pts", "diff")),
+        ("Floating rates vs constant, 16bn", lambda b: n.cic(f"{k.q11(b)}.vs_constant", "pts", "diff")),
+        ("50% pay-fixed swap vs unswapped, 16bn", lambda b: n.cic(f"{k.q11(b, 0.5)}.vs_unswapped", "pts", "diff")),
+        (f"OU minus GBM, capex {g / 1e3:.1f}bn", lambda b: n.cic(f"{k.q5(b, g)}.diff_hat", "pts", "diff")),
+        (f"Resampled corporate gap, capex {g / 1e3:.1f}bn", lambda b: f"{n(f'{k.q3(b)}.diff_diff', 'pts')} ({fmt(n.v(k.q3(b) + '.diff_lo'), 'pts')} to {fmt(n.v(k.q3(b) + '.diff_hi'), 'pts')})"),
+    ], "Change in P(max L > 3.0x)")
+
     return f"""# Draft report (DRAFT)
 
-DRAFT. Generated by `scripts/build_draft_report.py` from `results/credit.json`. Every number is printed with the key path it came from, in square brackets. Capex is a flat annual amount over 2026-2030; results are given across a capex grid, and a single capex level is labelled as an assumption where it appears. The 2026 guidance level, {n('base.capex_guidance_2026', 'sar')}, is used as that reference point.
+DRAFT. Generated by `scripts/build_draft_report.py` from `results/credit.json`. Every number is printed with the key path it came from, in square brackets. Capex is a constant annual amount over 2026-2030; results are given across a capex grid. The 2026 guidance level, {n('base.capex_guidance_2026', 'sar')}, is a marker on that grid, not a forecast. Results are shown at three cost pass-through values side by side (Analytic methods); none of them is the base case.
 
 ## Problem and motivation
 
-Ma'aden plans heavy capex while its earnings depend on aluminium, phosphate (DAP) and gold prices. A lender's question is how much annual capex the balance sheet can carry over 2026-2030 before net debt / EBITDA moves above a ceiling, and which policies (hedging, deferring capex, fixing rates) buy the most headroom for their cost. Leverage at 31-Dec-25 is {n('metrics.leverage', 'x')}, against management's target range of {n('base.target_low', 'x')} to {n('base.target_high', 'x')}. Covenant levels are not disclosed, so {n('base.thresholds.high', 'x')} is treated as a management ceiling, not a covenant.
+Ma'aden plans heavy capex while its earnings depend on aluminium, phosphate (DAP) and gold prices. A lender's question is how much annual capex the balance sheet can carry over 2026-2030 before net debt / EBITDA moves above a ceiling, and which policies (hedging, deferring capex, fixing rates) buy the most headroom for their cost. Leverage at 31-Dec-25 is {n('metrics.leverage', 'x')}, against management's target range of {n('base.target_low', 'x')} to {n('base.target_high', 'x')}. Covenant levels are not disclosed (FY25 FS Note 35.13), so {n('base.thresholds.high', 'x')} is treated as a management ceiling, not a covenant.
 
-With FY25 EBITDA of {n('base.ebitda', 'sar')} held flat, leverage reaches 3.0x by 2030 at a flat capex of {n(f'{be}.breakeven_capex', 'sar')}. That falls to {n(f'{be20}.breakeven_capex', 'sar')} if EBITDA is 20% lower. Flat EBITDA, though, is not how prices behave, so the core of the project is a simulation.
+With FY25 EBITDA of {n('base.ebitda', 'sar')} held flat, leverage reaches 3.0x by 2030 at a constant capex of {n(f'{be}.breakeven_capex', 'sar')}. That falls to {n(f'{be20}.breakeven_capex', 'sar')} if EBITDA is 20% lower. Flat EBITDA is not how prices behave, so the core of the project is a simulation.
+
+The 2026 Strait of Hormuz closure is a live example of the risk. Ma'aden's Q2-26 DAP output fell 28% year on year (`inputs/disruption_events.csv`). The model starts from FY25, before the closure, and treats outages as a scenario overlay (Q10).
 
 ## Analytic methods
 
-- Debt waterfall: interest on opening debt, tax at the effective rate with a zero floor, free cash flow after capex and NCI dividends, and debt rolled forward. Leverage = (debt - cash - time deposits) / EBITDA. Maturities are refinanced. Breakeven capex comes from bisection on this waterfall.
-- Segment EBITDA = FY25 segment EBITDA + sensitivity x (price - FY25 Pink Sheet average), with costs fixed. This is the main structural assumption: with costs fixed, a price fall reaches EBITDA in full.
-- Price models: zero-drift correlated GBM (Tier 2), and an AR(1)/Ornstein-Uhlenbeck alternative on CPI-deflated log prices with a Kendall bias correction (Q5). On real prices, ADF p-values are aluminium {n(f'{fit}.aluminum.adf_p_value')}, DAP {n(f'{fit}.dap.adf_p_value')} and gold {n(f'{fit}.gold.adf_p_value')}, so mean reversion is supported for aluminium only; gold falls back to GBM.
-- Options: a Black-76 zero-cost aluminium collar, with the floor at 90% of F and the call strike solved so premiums match, at {n(f'{o}.q7_collar.strikes_at_spot.K_call')} USD/t at the October 2026 spot (Q7). An arithmetic-average (Asian) collar priced by MC with the closed-form geometric average as a control variate (Q8).
-- Rates: Vasicek fitted to monthly SOFR as a proxy for SAIBOR. The fitted long-run level, {n(f'{o}.q11_rates.sofr_fit.theta', 'pct')}, is poorly identified. The 5-year par swap rate from the closed form is {n(f'{o}.q11_rates.swap_rate_5y', 'pct')} (Q11).
-- Selection: Kim-Nelson fully sequential selection and subset selection over 18 policy configurations, with a 1-point indifference zone. The capex frontier is the largest flat capex whose 95% upper confidence bound on breach probability is at or below the limit (sample average approximation).
+- Debt waterfall: interest on opening debt, tax at the effective rate with a zero floor, free cash flow after capex and NCI dividends, debt rolled forward. Leverage = (debt - cash - time deposits) / EBITDA. Maturities are refinanced. Breakeven capex by bisection.
+- Floating share: {n('metrics.floating_share', 'pct1')} of principal reprices; sukuk and SIDF loans are fixed (FY25 FS Note 46.1.2), and no swaps were held at 31-Dec-25. Of drawn debt {n(f'{dc}.usd_share_total', 'pct1')} is in US dollars (Note 35.11, sukuk classified USD); of the floating part {n(f'{dc}.sar_share_floating', 'pct1')} is in riyals.
+- Segment EBITDA = FY25 segment EBITDA + pass-through x revenue slope x (price - FY25 Pink Sheet average). Pass-through is the share of a revenue change that reaches EBITDA. 1.0 means costs are fixed, so a price fall reaches EBITDA in full.
+- Pass-through cannot be estimated from the filings yet. Quarterly OLS of segment EBITDA on price x volume x FX gives aluminium {n(f'{reg}.aluminum.price_x_volume.slope')} (95% CI {n(f'{reg}.aluminum.price_x_volume.lo')} to {n(f'{reg}.aluminum.price_x_volume.hi')}, n = {n(f'{reg}.aluminum.price_x_volume.n')}), phosphate {n(f'{reg}.dap.price_x_volume.slope')} ({n(f'{reg}.dap.price_x_volume.lo')} to {n(f'{reg}.dap.price_x_volume.hi')}, n = {n(f'{reg}.dap.price_x_volume.n')}) and gold {n(f'{reg}.gold.price_x_volume.slope')} ({n(f'{reg}.gold.price_x_volume.lo')} to {n(f'{reg}.gold.price_x_volume.hi')}). So pass-through is an axis from 0.5 to 1.0, with 1.0 the fixed-cost stress. All values share the same draws, so differences across pass-through are paired.
+- Price models: zero-drift correlated GBM, and an AR(1)/Ornstein-Uhlenbeck alternative on CPI-deflated log prices with a Kendall bias correction (Q5). ADF p-values on real prices: aluminium {n(f'{fit}.aluminum.adf_p_value')}, DAP {n(f'{fit}.dap.adf_p_value')}, gold {n(f'{fit}.gold.adf_p_value')}; mean reversion is supported for aluminium only.
+- Options: Black-76 zero-cost aluminium collar, floor at 90% of the forward, call strike solved so premiums match: {n(f'{o}.q7_collar.strikes_at_spot.K_call')} USD/t at the October 2026 spot (Q7). Arithmetic-average (Asian) collar priced by MC with the geometric closed form as control variate (Q8).
+- Rates: Vasicek fitted to monthly SOFR. The riyal peg ties SAMA policy rates to the Fed, so SOFR carries the common factor of SAIBOR; the spread is not modeled. 5-year par swap rate {n(f'{o}.q11_rates.swap_rate_5y', 'pct')} (Q11).
+- Selection: Kim-Nelson fully sequential selection and subset selection over 18 policy configurations, 1-point indifference zone. The capex frontier is the largest constant capex whose 95% upper confidence bound on breach probability is at or below the limit (sample average approximation).
 
 ## Simulation algorithms
 
-- Common random numbers: one pre-drawn array of standard normals is used for every capex level and every policy, and the same draws drive GBM and OU. Antithetic pairs: CIs come from pair means. Seed {n('stochastic.seed', 'raw')}; {n('stochastic.n_paths')} paths for most items and {n(f'{q12}.n_paths')} for the frontier.
-- Variance reduction at equal n (Q13): antithetic gives VRF {n(f'{vr_ag}.variance_reduction_factor')} at guidance capex but only {n(f'{vr_a0}.variance_reduction_factor')} in the zero-capex tail. CRN gives {n(f'{vr_crn}.variance_reduction_factor')} on a 500m capex step. The geometric control variate gives {n(f'{vr_cv}.variance_reduction_factor')}. Cross-entropy importance sampling gives {n(f'{vr_is}.variance_reduction_factor')} at zero capex.
-- Path-dependent policies run year by year: deferral decisions use last year's leverage, and backlog unspent at 2030 is reported. Disruptions are compound Poisson outages pre-drawn at unit scale, so changing a parameter moves the same events.
-- Validation: a rolling-origin backtest of 12-month P5-P95 bands, refit monthly on 10-year windows (Q6). The frontier is re-estimated on a fresh seed stream and at doubled n.
+- Common random numbers: one pre-drawn array of standard normals is used for every capex level, policy and pass-through value. Antithetic pairs: CIs come from pair means. Seed {n('stochastic.seed', 'raw')}; {n('passthrough.n_paths')} paths for Tier 2 and {n(f'{q12}.n_paths')} for the frontier. A proportion with zero hits gets the rule-of-three upper bound 3/n.
+- Variance reduction at equal n (Q13, pass-through 1.0): antithetic VRF {n(f'{vr_ag}.variance_reduction_factor')} at guidance capex but {n(f'{vr_a0}.variance_reduction_factor')} in the zero-capex tail; CRN {n(f'{vr_crn}.variance_reduction_factor')} on a 500m capex step; geometric control variate {n(f'{vr_cv}.variance_reduction_factor')}. Cross-entropy importance sampling at zero capex: SE ratio {n(f"{k.q4('0.75')}.se_ratio_crude_over_is")} at pass-through 0.75 and {n(f"{k.q4('1.00')}.se_ratio_crude_over_is")} at 1.0. At 0.5 the crude estimator sees no breach; multi-level cross-entropy puts the probability at {n(f"{k.q4('0.50')}.is.p")} (SE {n(f"{k.q4('0.50')}.is.se")}).
+- Path-dependent policies run year by year: deferral uses last year's leverage, and backlog unspent at 2030 is reported. Outages are compound Poisson, pre-drawn at unit scale so a parameter change moves the same events.
+- Validation: rolling-origin backtest of 12-month P5-P95 bands, refit monthly on 10-year windows (Q6). The frontier is re-estimated on a fresh seed stream and at doubled n.
 
 ## Primary results and impact
 
-1. Price risk dominates. At a constant capex equal to 2026 guidance (one grid point, not a forecast), P(max L > 3.0x) is {n.ci(f'{hl}.any_year')} under GBM. This is model output, not a real-world forecast. The 95th percentile of peak leverage rises from {n(f'{q2_0}.covenant_level_q95_max_L', 'x')} at zero capex to {n(f'{q2_16}.covenant_level_q95_max_L', 'x')} at 16bn.
-2. The 5% limit is infeasible without a policy. At zero capex, two independent 1M-path runs give {n.ci(f'{edge}[0].constant_rate')} and {n.ci(f'{edge}[1].constant_rate')}, so the upper bound is above 5% and the no-policy frontier at 5% is {n(f'{f0}["gbm_0.05"]', 'sar')}. At a 10% limit it is {n(f'{f0}["gbm_0.1"]', 'sar')}. The zero-capex breach comes from DAP: with DAP volatility set to zero it is {n(f'{vol}.dap_sigma_zero.p', 'pct')}, against {n(f'{vol}.all_volatile.p', 'pct')} with all three volatile. Fixed costs and DAP volatility drive this number, which is a model-risk caveat and not only a balance-sheet fact.
-3. Policies move the frontier only a little. A 75% aluminium collar makes the 5% limit feasible up to {n(f'{fh}["gbm_0.05"]', 'sar')}. Adding 50% deferral above 2.0x gives {n(f'{fs}["gbm_0.05"]', 'sar')} at 5%, no gain, because at such low capex leverage rarely passes the trigger; at 10% it gives {n(f'{fs}["gbm_0.1"]', 'sar')} against {n(f'{fh}["gbm_0.1"]', 'sar')} for the collar alone. At guidance capex the 75% collar changes breach by {n.diff(q7)}; at zero capex the change is {n.diff(q7_0)}.
-4. Deferral helps more at high capex but costs EBITDA and pushes spend past 2030. Deferring 50% above 2.0x at 16bn (ROIC 10%) changes breach by {n.diff(q9)}, forgoes {n(f'{q9}.ebitda_forgone_per_year.mean', 'sar')} of EBITDA a year, and leaves a mean backlog of {n(f'{q9}.mean_backlog_2030', 'sar')} at 2030.
-5. Model risk is as large as policy effects. At zero capex P(max L > 3.0x) is {n(f'{q5}.p_gbm.p', 'pct')} under GBM and {n(f'{q5}.p_ou_hat.p', 'pct')} under OU with raw phi; at guidance capex the values are {n(f'{q5g}.p_gbm.p', 'pct')} and {n(f'{q5g}.p_ou_hat.p', 'pct')}. So the models disagree in both directions: OU pulls prices back toward fitted levels, which removes the deep tail at low capex but also the upside that rescues high-capex paths. Rolling 12-month GBM bands cover realized aluminium prices {n.ci(f'{bt}.aluminum.full.gbm', 'pct', 'coverage')}, DAP {n(f'{bt}.dap.full.gbm.coverage', 'pct')} and gold {n(f'{bt}.gold.full.gbm.coverage', 'pct')}, against a 90% target. A fit ending 2019 left DAP inside its GBM band in only {n(f'{o}.q6_backtest.fit_on_pre_2020.dap.share_months_inside_gbm', 'pct')} of 2020-22 months.
-6. Other risks are second order except severe outages. The resampled corporate gap adds {n(f'{q3}.diff_diff', 'pts')}, 95% CI {n(f'{q3}.diff_lo', 'pts')} to {n(f'{q3}.diff_hi', 'pts')}, at guidance capex. Floating-rate risk adds {n(f'{q11f}.vs_constant.diff', 'pts')} at 16bn, and a 50% swap changes that by {n.diff(f'{q11}.vs_unswapped')}. An Asian collar protects less than a European one: {n(f'{q8}.vs_euro_diff', 'pts')} at 16bn, 75% hedge. Outages at 0.5 a year lasting 6 months with a 50% haircut add {n.diff(q10)}; rare, short ones (0.1 a year, 1 month, 25%) add {n.diff(q10s)}.
+1. The answer depends on pass-through more than on any policy.
 
-Impact: under this model the guidance level is far beyond any capex that meets a 5% or 10% breach limit, with or without the policies tested. The binding risk is DAP price volatility passed through fixed costs, so the most useful next input is a cost model that moves with prices, not more hedging.
+{headline}
 
-Figures: `results/figures/q12_frontier.png`, `q5_ou_vs_gbm.png`, `q7_collar.png`, `q9_deferral.png`, `q10_disruption.png`, `q11_rates.png`, `q6_coverage.png`, `q13_variance_reduction.png`, `credit_mc_breach_vs_capex.png`.
+The zero-capex breach probability is a cost assumption. The paired difference between pass-through 1.0 and 0.5 at zero capex is {n.ci('passthrough.zero_capex_paired_diff_high', 'pts', 'diff')}. At 1.0, two independent 1M-path runs give {n.cic(f'{edge}[0].constant_rate')} and {n.cic(f'{edge}[1].constant_rate')}; with DAP volatility set to zero it is {n.cic(f'{vol}.dap_sigma_zero')}. The curves cross near the top of the grid: at {fmt(n.v(f'{bb("1.00")}.capex_grid.high[{last}].capex'), 'bn')} breach is {n.cic(f'{bb("0.50")}.capex_grid.high[{last}]')} at 0.5 against {n.cic(f'{bb("1.00")}.capex_grid.high[{last}]')} at 1.0, because lower pass-through also removes the upside that rescues high-capex paths.
+
+2. Policies, at the same three pass-through values.
+
+{policies}
+
+Deferral cuts breach most where it is used most, and costs EBITDA: at 16bn and pass-through 1.0 it forgoes {n(f"{k.q9('1.00')}.ebitda_forgone_per_year.mean", 'sar')} a year and leaves a mean backlog of {n(f"{k.q9('1.00')}.mean_backlog_2030", 'sar')} at 2030. Collars change little: the floor sits at 90% of the forward on 75% of aluminium volume, and DAP is not hedged. At zero capex and pass-through 1.0, setting aluminium volatility to zero gives {n.cic(f'{vol}.aluminum_sigma_zero')} and setting DAP volatility to zero gives {n.cic(f'{vol}.dap_sigma_zero')}, against {n.cic(f'{vol}.all_volatile')} with all three volatile. An Asian collar protects less than a European one: {n(f'{q8}.vs_euro_diff', 'pts')} at 16bn, 75% hedge (pass-through 1.0). Year-long outages, the length of the Red Sea and Hormuz episodes, are the largest single effect.
+
+3. Sensitivities (Tier 2, 5% limit, frontier at the UCB). Gold held at pass-through 1.0: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.gold_beta_1.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Start from 2026 prices instead of FY25 averages: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.start_prices_2026.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Severance fee as a fixed charge: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.severance_fixed.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}.
+
+4. Model risk. At zero capex and pass-through 1.0, P(max L > 3.0x) is {n.cic(f"{k.q5('1.00', 0.0)}.p_gbm")} under GBM and {n.cic(f"{k.q5('1.00', 0.0)}.p_ou_hat")} under OU. Rolling 12-month GBM bands cover realized aluminium prices {n.ci(f'{bt}.aluminum.full.gbm', 'pct', 'coverage')}, DAP {n.ci(f'{bt}.dap.full.gbm', 'pct', 'coverage')}, gold {n.ci(f'{bt}.gold.full.gbm', 'pct', 'coverage')}, against a 90% target. A fit ending 2019 left DAP inside its GBM band in {n(f'{o}.q6_backtest.fit_on_pre_2020.dap.share_months_inside_gbm', 'pct')} of 2020-22 months.
+
+Impact: at every pass-through tested, 2026 guidance capex held constant is above the 10% frontier, with or without the policies tested. At a 5% limit with no policy, the frontier is {n(f"{k.q12('1.00')}[\"gbm_0.05\"]", 'bn')} at pass-through 1.0, {n(f"{k.q12('0.75')}[\"gbm_0.05\"]", 'bn')} at 0.75 and {n(f"{k.q12('0.50')}[\"gbm_0.05\"]", 'bn')} at 0.5. Which applies depends on how far input costs move with product prices, which the filings do not yet show. That cost split is the most valuable next input.
+
+Figures: `results/figures/credit_passthrough.png`, `credit_passthrough_regression.png`, `q12_frontier.png`, `q9_deferral.png`, `q10_disruption.png`, `credit_frontier_by_passthrough.png`, `q5_ou_vs_gbm.png`, `q6_coverage.png`, `q13_variance_reduction.png`; pass-through 0.50 and 0.75 versions under `results/figures/beta_0.50/` and `beta_0.75/`.
 
 ## Further work
 
-- Variable costs linked to product prices (natural hedge) and new-capacity EBITDA from a project capex schedule; both are inputs Salman must supply.
-- H1-26 balance sheet, disclosed covenants, existing swaps, ratings and PIF stake (currently NOT_FILLED).
-- SAIBOR data in place of the SOFR proxy, and implied volatility or forward curves for the collar.
-- Historical disruption events to calibrate the outage grid (citations TODO, Salman).
-- A cost of hedging under P (fees, margin, credit charge): with zero drift and none of these, hedging is modeled as free, so the selection procedures cannot rank hedge ratios on cost.
+- Source the cost-of-sales split (sulphur, ammonia, alumina, power) from the FY25 notes and replace the pass-through axis with an estimate.
+- New-capacity EBITDA from a project capex schedule; capex is a constant amount today.
+- H1-26 balance sheet and covenant terms (covenants are not disclosed in the FY25 statements).
+- SAIBOR history in place of the SOFR proxy; implied volatility or forward curves for the collar.
+- A cost of hedging under P (fees, margin, credit charge): with zero drift and none of these, hedging is modeled as free, so selection cannot rank hedge ratios on cost.
 """
 
 
 SLIDES = [
-    ("The question", "How much flat capex can Ma'aden carry to 2030 before net debt / EBITDA passes 3.0x?", "credit_breakeven.png"),
+    ("The question", "How much constant capex can Ma'aden carry to 2030 before net debt / EBITDA passes 3.0x?", "credit_breakeven.png"),
     ("Flat EBITDA hides the risk", "Deterministic breakevens look comfortable; price paths do not.", "credit_mc_breach_vs_capex.png"),
-    ("Zero capex already sits at the 5% limit", "Without a policy, the 5% frontier is infeasible; DAP volatility through fixed costs drives it.", "q12_frontier.png"),
-    ("Collars buy a few hundred million", "A 75% aluminium collar makes 5% feasible only at low capex.", "q7_collar.png"),
+    ("Costs decide the answer", "Zero-capex breach goes from about 5% to near zero as pass-through falls from 1.0 to 0.5.", "credit_passthrough.png"),
+    ("The data cannot pick a pass-through", "Six quarters give intervals that contain both 0.5 and 1.0.", "credit_passthrough_regression.png"),
+    ("Collars buy little", "A 75% aluminium collar moves the frontier by a few hundred million at most.", "q12_frontier.png"),
     ("Deferral trades EBITDA for headroom", "Deferral cuts breach most at high capex and leaves a backlog past 2030.", "q9_deferral.png"),
-    ("Model risk is as large as policy", "GBM and OU disagree by more than any policy moves the result.", "q5_ou_vs_gbm.png"),
-    ("The bands are too narrow", "Rolling 12-month bands cover under the 90% target; 2020-22 broke them.", "q6_coverage.png"),
-    ("What to fix next", "Variable costs and a capex schedule matter more than more hedging.", "q13_variance_reduction.png"),
+    ("Long outages are the largest single risk", "Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.", "q10_disruption.png"),
+    ("Model risk is as large as policy", "GBM and OU disagree by more than the hedge moves the result; bands under-cover.", "q5_ou_vs_gbm.png"),
+    ("What a lender needs to know", "Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.", "credit_frontier_by_passthrough.png"),
 ]
 
 
-def slides(c):
-    n = Cite(c)
-    q12 = "overnight.q12_optimize"
-    fh = n.find(f"{q12}.frontier", hedge=0.75, trigger=None, defer=0.0, swap=0.0)
-    hl = n.find("stochastic.headline", threshold=3.0, capex=c["base"]["capex_guidance_2026"])
-    support = [
-        f"Leverage at 31-Dec-25 {n('metrics.leverage', 'x')}.",
-        f"P(max L > 3.0x) at a constant capex equal to 2026 guidance (grid point, not a forecast) {n(f'{hl}.any_year.p', 'pct')}.",
-        f"1M-path zero-capex breach {n(f'{q12}.zero_capex_no_policy_large_sample[0].constant_rate.p', 'pct')}; with DAP sigma zero {n(f'{q12}.zero_capex_breach_by_volatility_source.dap_sigma_zero.p', 'pct')}.",
-        "Frontier at 5% with a 75% collar " + n(fh + '["gbm_0.05"]', 'sar') + ".",
-        "See overnight.q9_deferral rows by capex.",
-        f"Zero capex: GBM {n('overnight.q5_ou.rows[0].p_gbm.p', 'pct')} vs OU {n('overnight.q5_ou.rows[0].p_ou_hat.p', 'pct')}.",
-        f"DAP GBM coverage {n('overnight.q6_backtest.rolling.dap.full.gbm.coverage', 'pct')}.",
-        "Inputs Salman must supply: cost linkage, project schedule, covenants.",
+def slide_support(c):
+    """One support line per slide, with numbers at the three pass-through values. Returns (plain, cited) pairs."""
+    k = Keys(c)
+    n, g = k.n, k.g
+    tri = lambda f, kind: " / ".join(fmt(n.v(f(b)), kind) for b in BETAS)
+    cite = lambda f: ", ".join(f"`{f(b)}`" for b in BETAS)
+    rows = [
+        (f"Leverage at 31-Dec-25 {fmt(n.v('metrics.leverage'), 'x')}; flat-EBITDA breakeven {fmt(n.v(n.find('breakeven', scenario='flat', threshold=3.0) + '.breakeven_capex'), 'bn')} a year.",
+         f"`metrics.leverage`, `{n.find('breakeven', scenario='flat', threshold=3.0)}.breakeven_capex`"),
+        (f"P(max L > 3.0x) at {g / 1e3:.1f}bn a year, pass-through 0.50 / 0.75 / 1.00: {tri(lambda b: k.hl(b) + '.p', 'pct1')}.", cite(k.hl)),
+        (f"Zero-capex P(max L > 3.0x), 0.50 / 0.75 / 1.00: {tri(lambda b: f'{bb(b)}.zero_capex.high.p', 'pct')}.",
+         cite(lambda b: f"{bb(b)}.zero_capex.high")),
+        ("Aluminium " + fmt(n.v("passthrough_regression.segments.aluminum.price_x_volume.slope"), "num") + " ("
+         + fmt(n.v("passthrough_regression.segments.aluminum.price_x_volume.lo"), "num") + " to "
+         + fmt(n.v("passthrough_regression.segments.aluminum.price_x_volume.hi"), "num") + "); phosphate "
+         + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.slope"), "num") + " ("
+         + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.lo"), "num") + " to "
+         + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.hi"), "num") + ").",
+         "`passthrough_regression.segments`"),
+        (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}.",
+         cite(lambda b: k.q12(b) + '["gbm_0.05"]')),
+        (f"Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: {tri(lambda b: k.q9(b) + '.diff', 'pts')}.", cite(lambda b: k.q9(b) + ".diff")),
+        (f"Outages 0.5/yr, 12-month mean, 50% haircut, 16bn: {tri(lambda b: k.q10(b) + '.diff', 'pts')}.", cite(lambda b: k.q10(b) + ".diff")),
+        (f"Zero capex GBM vs OU at pass-through 1.0: {fmt(n.v(k.q5('1.00', 0.0) + '.p_gbm.p'), 'pct')} vs {fmt(n.v(k.q5('1.00', 0.0) + '.p_ou_hat.p'), 'pct')}; DAP band coverage {fmt(n.v('overnight.q6_backtest.rolling.dap.full.gbm.coverage'), 'pct1')} vs 90% target.",
+         f"`{k.q5('1.00', 0.0)}`, `overnight.q6_backtest.rolling.dap.full.gbm`"),
+        (f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; guidance {g / 1e3:.1f}bn.", cite(lambda b: k.q12(b) + '["gbm_0.1"]')),
     ]
-    out = ["# Slides outline (DRAFT)", "", "Eight slides, one claim and one figure each. Numbers carry their credit.json key path.", ""]
-    for i, ((title, claim, fig), s) in enumerate(zip(SLIDES, support), 1):
-        out += [f"## {i}. {title}", "", f"- Claim: {claim}", f"- Figure: `results/figures/{fig}`", f"- Support: {s}", ""]
+    return rows
+
+
+def slides(c):
+    support = slide_support(c)
+    out = ["# Slides outline (DRAFT)", "", f"{len(SLIDES)} slides, one claim and one figure each. Built by `scripts/build_slides.py` into `slides/presentation.pptx`. Numbers carry their credit.json key path; slide figures are at pass-through 1.0 unless named.", ""]
+    for i, ((title, claim_, fig), (s, keys)) in enumerate(zip(SLIDES, support), 1):
+        out += [f"## {i}. {title}", "", f"- Claim: {claim_}", f"- Figure: `results/figures/{fig}`", f"- Support: {s}", f"- Keys: {keys}", ""]
     return "\n".join(out)
 
 

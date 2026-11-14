@@ -1,6 +1,7 @@
 {
   "cap_x": 20.0,
   "n_paths": 10000,
+  "passthrough_beta": 1.0,
   "q": 0.95,
   "reverse_stress_zero_capex_closed_form": 0.627337663283619,
   "rows": [

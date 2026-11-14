@@ -47,7 +47,8 @@ def months_by_year(starts, dur_months, n_years, months_per_year):
 
 def lost_ebitda(P, model, drawn, lam, mean, law, haircut, n_years, months_per_year):
     """SAR m lost per year. Revenue basis: lost volume x realized price with costs fixed, so the full lost revenue
-    reaches EBITDA. lam = 0 is exactly zero."""
+    reaches EBITDA. Uses the revenue slope rev_sens, not the pass-through-scaled sens: an outage removes volume,
+    and with costs fixed during the outage the lost revenue is lost EBITDA whatever beta is. lam = 0 is exactly zero."""
     out = np.zeros(P.shape[:2])
     if lam == 0:
         return out
@@ -55,5 +56,5 @@ def lost_ebitda(P, model, drawn, lam, mean, law, haircut, n_years, months_per_ye
         i = credit_mc.COMMODITIES.index(c)
         d = drawn[c]
         months = months_by_year(arrival_years(d["gaps"], lam), durations_months(d["u"], mean, law), n_years, months_per_year)
-        out += haircut * (months / months_per_year) * model["sens"][i] * P[:, :, i]
+        out += haircut * (months / months_per_year) * model["rev_sens"][i] * P[:, :, i]
     return out

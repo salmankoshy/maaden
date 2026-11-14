@@ -1,0 +1,113 @@
+"""Pass-through axis: Tier 2 breach probabilities as a function of beta (share of a price move reaching EBITDA).
+
+Every beta uses the same pre-drawn shocks (seed, CRN), so differences across beta are paired. beta = 1.0 is the
+fixed-cost stress and reproduces the legacy stochastic.* numbers exactly."""
+import numpy as np
+
+from src import credit, credit_mc
+from src.inputs import Assumptions, load_prices
+
+
+def key(beta):
+    return f"{beta:.2f}"
+
+
+def frontier_from_grid(rows, lim):
+    """Largest grid capex whose UCB <= lim (s*), plus the sampling range: largest capex with p <= lim and with
+    LCB <= lim. None when no grid point qualifies. Grid resolution = capex step."""
+    def last(field):
+        ok = [r["capex"] for r in rows if r[field] <= lim]
+        return max(ok) if ok else None
+    return {"s_star_ucb": last("hi"), "s_star_point": last("p"), "s_star_lcb": last("lo")}
+
+
+ZERO_HIT_K = None  # set from assumptions in results()
+
+
+def ci(flags, z):
+    """Pair-mean CI; with zero hits the upper bound is the rule of three k/n (plan section 4), not 0."""
+    r = credit_mc.pair_ci(flags, z)
+    if r["hits"] == 0 and ZERO_HIT_K is not None:
+        r["hi"] = ZERO_HIT_K / r["n"]
+        r["zero_hit_bound"] = True
+    return r
+
+
+def breach_grid(E, inp, capex_grid, x, z):
+    rows = []
+    for c in capex_grid:
+        L = credit.waterfall(E, c, inp)["L"]
+        rows.append({"capex": float(c), **ci((L > x).any(axis=1), z)})
+    return rows
+
+
+def block(E, inp, model, limits, breakevens):
+    """Full result set at one beta: zero-capex breach, breach vs capex at both thresholds, frontier, headline,
+    funding gap at zero capex, EBITDA spread."""
+    z = model["z"]
+    grids = {k: breach_grid(E, inp, model["capex_grid"], x, z) for k, x in inp["thresholds"].items()}
+    w0 = credit.waterfall(E, 0.0, inp)
+    return {
+        "zero_capex": {k: ci((w0["L"] > x).any(axis=1), z) for k, x in inp["thresholds"].items()},
+        "funding_gap_zero_capex": ci(credit.funding_gap(w0["D"], inp)["gap"], z),
+        "capex_grid": grids,
+        "frontier": {k: {str(lim): frontier_from_grid(grids[k], lim) for lim in limits} for k in inp["thresholds"]},
+        "headline": credit_mc.headline(E, inp, model, breakevens),
+        "ebitda_2030_p5_p50_p95": np.percentile(E[:, -1], model["ebitda_pct"]).tolist(),
+        "share_paths_ebitda_nonpositive": ci((E <= 0).any(axis=1), z),
+        "one_year_ebitda_sd_first_order": dict(zip(credit_mc.COMMODITIES, model["sens"] * model["p0"] * model["sigma"])),
+    }
+
+
+def results(inp, breakevens, a=None):
+    global ZERO_HIT_K
+    a = a or Assumptions()
+    ZERO_HIT_K = a.num("zero_hit_bound_k")
+    grid = credit_mc.passthrough_values(a, "credit_passthrough_grid")
+    report = credit_mc.passthrough_values(a, "credit_passthrough_report")
+    limits = [float(v) for v in a.list("on_opt_limits_sensitivity")]
+    base = credit_mc.load_model(a)
+    Z = credit_mc.make_draws_for(inp, base)
+    x_hi = inp["thresholds"]["high"]
+
+    def paths(model):
+        return credit_mc.group_ebitda(credit_mc.simulate_prices(Z, model), model)
+
+    # Surface over the full beta grid: P(max L > high) by capex, plus zero-capex at both thresholds.
+    surface = []
+    flags0 = {}
+    for b in grid:
+        m = credit_mc.load_model(a, beta=b)
+        E = paths(m)
+        row = {"beta": b, "rows": breach_grid(E, inp, m["capex_grid"], x_hi, m["z"])}
+        surface.append(row)
+        flags0[b] = (credit.waterfall(E, 0.0, inp)["L"] > x_hi).any(axis=1)
+    lo_b, hi_b = min(grid), max(grid)
+    paired = credit_mc.pair_diff_ci(flags0[hi_b], flags0[lo_b], base["z"])
+
+    by_beta, gold_fixed, start_2026, severance = {}, {}, {}, {}
+    px = load_prices()
+    p_2026 = np.array([float(px.loc[a.str("price_anchor_date"), c]) for c in credit_mc.COMMODITIES])
+    inp_sev = credit.severance_fixed_inputs(inp, a)
+    for b in report:
+        m = credit_mc.load_model(a, beta=b)
+        E = paths(m)
+        by_beta[key(b)] = block(E, inp, m, limits, breakevens)
+        g = credit_mc.load_model(a, beta=[b, b, 1.0])
+        gold_fixed[key(b)] = block(paths(g), inp, g, limits, breakevens)
+        s = credit_mc.load_model(a, beta=b, p0=p_2026)
+        start_2026[key(b)] = block(paths(s), inp, s, limits, breakevens)
+        severance[key(b)] = block(E, inp_sev, m, limits, breakevens)
+    return {
+        "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
+        "surface_high": surface,
+        "zero_capex_paired_diff_high": {"beta_hi": hi_b, "beta_lo": lo_b, **paired},
+        "by_beta": by_beta,
+        "sensitivity": {
+            "gold_beta_1": {"note": "aluminium and phosphate at beta, gold at 1.0 (gold costs do not move with gold)", "by_beta": gold_fixed},
+            "start_prices_2026": {"note": "start from price_anchor_date prices; segment EBITDA moved by beta x revenue slope",
+                                  "p0": dict(zip(credit_mc.COMMODITIES, p_2026.tolist())), "by_beta": start_2026},
+            "severance_fixed": {"note": "severance fee as fixed annual charge at FY25 level; tau on income without it",
+                                "tau_ex_severance": inp_sev["tau"], "fixed_charge": inp_sev["tax_fixed"], "by_beta": severance},
+        },
+    }

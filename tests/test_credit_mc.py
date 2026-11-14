@@ -40,7 +40,7 @@ def test_antithetic_rows_exact_negatives(setup):
 def test_breach_probability_non_decreasing_in_capex(setup):
     inp, model, _, E = setup
     table = credit_mc.capex_table(E, inp, model)
-    assert len(table) == 25
+    assert len(table) == 45
     for k in inp["thresholds"]:
         for m in ("end_2030", "any_year"):
             p = [r[k][m]["p"] for r in table]
@@ -79,7 +79,7 @@ def test_ebitda_formula_by_hand(setup):
 
 def test_capex_grid_and_guidance_on_grid(setup):
     inp, model, _, _ = setup
-    assert model["capex_grid"][0] == 10000 and model["capex_grid"][-1] == 22000
+    assert model["capex_grid"][0] == 0 and model["capex_grid"][-1] == 22000
     assert inp["capex_guidance"] in model["capex_grid"]
     assert model["seed"] == 42 and model["n_paths"] == 10000
 

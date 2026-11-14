@@ -1,6 +1,7 @@
 {
   "caveat": "Backlog unspent at 2030 flatters 2030 debt; the mean is reported per row.",
   "lag_years": 2,
+  "passthrough_beta": 1.0,
   "rows": [
     {
       "base_p": 0.0522,

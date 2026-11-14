@@ -74,7 +74,7 @@ target_nd_ebitda_high,3.0,x,policy,"Maaden Q1-2026 results release (USD), 3 May 
 undrawn_facilities,14450,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"195 (printed 193), Note 46.3",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"Incl. syndicated RCF 11,250"
 capex_guidance_2026,15500,SAR m,FY26,"Maaden Q4/FY2025 results release (SAR), 5 Mar 2026",3,2026-11-04,https://www.saudiexchange.sa/Resources/fsPdf/31073_370_2026-03-05_15-41-48_en.pdf,"Growth 12,600; Q1-26 release: ~USD 4.2bn, growth 3.4bn"
 covenants_disclosed,no,,FY25,Maaden Integrated Report 2025 incl. audited consolidated FS,"184, Note 35.13",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Covenants exist; levels not disclosed; in compliance at 31-Dec-25
-fx_sar_per_usd,3.75,SAR/USD,peg,Analyst assumption; see docs/decisions.md,,2026-11-04,,SAMA peg
+fx_sar_per_usd,3.75,SAR/USD,peg,"Arab News, Saudi central bank committed to riyal-US dollar peg, 4 May 2020 (SAMA statement)",,2026-11-13,https://www.arabnews.com/node/1669476,"SAMA: ""committed to maintaining the exchange rate at the official rate of SR3.75 to the dollar""; also used to convert USD m rows"
 breach_threshold_low,2.5,x,,Analyst assumption; see docs/decisions.md,,2026-11-04,,Phase 2 review: inside company 2-3x target range
 breach_threshold_high,3.0,x,,Analyst assumption; see docs/decisions.md,,2026-11-04,,= top of company target range
 covenant_test_freq_months,3,months,,Analyst assumption; see docs/decisions.md,,2026-11-04,,Default; covenant terms not disclosed
@@ -189,7 +189,7 @@ debt_maturity_principal,7622.71,SAR m,2030,Maaden Integrated Report 2025 incl. a
 debt_maturity_principal,11996.75,SAR m,2031+,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.10",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,
 debt_principal_total,32528.83,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"181 (printed 95), Note 35",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"Carrying value 32,429.42 after costs/accrued"
 sukuk_fixed_principal,5663.64,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"181, Note 35.6",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,USD 750m 5.25% due 2030 + USD 750m 5.50% due 2035; fixed
-fixed_rate_share,0.1741,ratio,31-Dec-25,Derived from rows cited in note,,2026-11-04,,"Sukuk 5,663.64 / principal 32,528.83; other facilities floating (market rate + margin)"
+fixed_rate_share,0.2965,ratio,31-Dec-25,Derived from rows cited in note,"192, Note 46.1.2",2026-11-13,,"fixed_rate_borrowings 9,643.64 / debt_principal_total 32,528.83. Was 0.1741 (sukuk only) until 2026-11-13; Note 46.1.2 shows SIDF is also fixed (decisions.md section 53)"
 rcf_undrawn,11250,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.9",2026-11-04,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Fully undrawn
 capex_ladder_base_annual,15500,SAR m,2026-2030,PLACEHOLDER analyst assumption for overnight machinery test; Salman must replace,,2026-11-04,,2026 guidance held flat. NOT the $110B plan (~SAR 41bn/yr). Machinery test only
 pi_expected_inflation,0.025,ratio,annual,PLACEHOLDER analyst assumption for overnight machinery test; Salman must replace,,2026-11-04,,Replace with sourced forecast
@@ -209,7 +209,7 @@ credit_capex_search_tol,0.01,SAR m,,ANALYST,,2026-11-04,,Bisection stopping widt
 credit_chart_capex_low,8000,SAR m,,ANALYST,,2026-11-04,,Breakeven chart x-axis start
 credit_chart_capex_high,25000,SAR m,,ANALYST,,2026-11-04,,Breakeven chart x-axis end
 credit_chart_capex_step,250,SAR m,,ANALYST,,2026-11-04,,Breakeven chart x-axis step
-credit_mc_capex_low,10000,SAR m,,ANALYST,,2026-11-04,,Tier 2 capex grid start
+credit_mc_capex_low,0,SAR m,,ANALYST,,2026-11-13,,Tier 2 capex grid start; lowered from 10000 so the frontier (0-8000) is on the grid
 credit_mc_capex_high,22000,SAR m,,ANALYST,,2026-11-04,,Tier 2 capex grid end
 credit_mc_capex_step,500,SAR m,,ANALYST,,2026-11-04,,Tier 2 capex grid step
 credit_mc_curve_x_low,2,x,,ANALYST,,2026-11-04,,Tier 2 breach curve start
@@ -259,10 +259,10 @@ on_defer_triggers,"2,2.25,2.5",x,,ANALYST,,2026-11-04,,"Deferral triggers; grid,
 on_defer_fractions,"0.2,0.3,0.5",,,ANALYST,,2026-11-04,,"Deferred share of planned capex; grid, not a forecast"
 on_defer_roics,"0,0.05,0.1,0.15",,,ANALYST,,2026-11-04,,"Return on deferred capex; grid, not a forecast"
 on_defer_lag_years,2,years,,ANALYST,,2026-11-04,,Deferred capex would have earned from this many years after planned spend
-on_dis_lambdas,"0,0.1,0.25,0.5",per year,,ANALYST,,2026-11-04,,Outage rate; scenario grid
-on_dis_means,"1,3,6",months,,ANALYST,,2026-11-04,,Mean outage duration; scenario grid
-on_dis_haircuts,"0.25,0.5",,,ANALYST,,2026-11-04,,Share of volume lost during an outage; scenario grid
-on_dis_laws,"exponential,triangular",,,ANALYST,,2026-11-04,,Duration laws
+on_dis_lambdas,"0,0.1,0.25,0.5",per year,,ANALYST,,2026-11-13,,"Outage rate; scenario grid, no citation (rare events cannot be fitted; 3 cited Gulf/Red Sea events in 45 years in inputs/disruption_events.csv)"
+on_dis_means,"1,3,6,12",months,,ANALYST,,2026-11-13,,"Mean outage duration; scenario grid. 12 added 2026-11-13: all three cited events in inputs/disruption_events.csv lasted longer than 6 months"
+on_dis_haircuts,"0.25,0.5",,,ANALYST,,2026-11-13,,"Share of volume lost; 0.25 ~ Ma'aden Q2-26 DAP -28% and Tanker War shipping -25%; 0.5 ~ Red Sea Suez transits -51 to -64% (inputs/disruption_events.csv)"
+on_dis_laws,"exponential,triangular",,,ANALYST,,2026-11-13,,"Duration laws; no citation, a model-risk comparison promised in the proposal"
 on_dis_max_events,30,,,ANALYST,,2026-11-04,,Events pre-drawn per path; a test confirms this is enough at the largest lambda
 on_vas_start_date,2018-04-01,date,,ANALYST,,2026-11-04,,First full SOFR month
 on_vas_end_date,2026-10-01,date,,ANALYST,,2026-11-04,,Last full month; November 2026 is a partial month
@@ -291,3 +291,37 @@ on_opt_edge_n_paths,1000000,paths,,ANALYST,,2026-11-04,,"Large-sample check of n
 on_opt_edge_runs,2,,,ANALYST,,2026-11-04,,Independent large-sample runs
 on_vr_n_paths,100000,paths,,ANALYST,,2026-11-04,,Equal n for the antithetic and CRN rows of the variance-reduction table
 on_vr_capex,"0,8000,15500",SAR m,,ANALYST,,2026-11-04,,"Capex points for the variance-reduction table; grid points, not a forecast"
+debt_ccy_usd_m,1422.15,USD m,pif,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"PIF (USD); drawdown balance in USD as stated; value checked against PDF p.183"
+debt_ccy_usd_m,994.37,USD m,gosi,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,GOSI (USD)
+debt_ccy_usd_m,159.09,USD m,fi_commercial,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Financial institutions - commercial (USD)
+debt_ccy_usd_m,3244.77,USD m,murabaha,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Murabaha (SAR); pdftotext misaligns rows - mapped by order of 8 labels and 8 FY25 values
+debt_ccy_usd_m,1061.33,USD m,sidf,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,SIDF (SAR)
+debt_ccy_usd_m,1510.31,USD m,sukuk,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"Labelled 'Sukuk (SAR)' in 35.11 but equals the USD 1.5bn international sukuk of Note 35.6(b) p.183; classified USD (owner decision 2026-11-13, docs/decisions.md)"
+debt_ccy_usd_m,253.33,USD m,murabaha_wc,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Murabaha working capital (SAR)
+debt_ccy_usd_m,28.99,USD m,wakala,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,Wakala (SAR)
+debt_ccy_usd_m,8674.36,USD m,total,Maaden Integrated Report 2025 incl. audited consolidated FS,"183, Note 35.11",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"Stated total 8,674,355,316; the 8 rounded rows sum to 8,674.34"
+debt_ccy_currency,USD,,pif,ANALYST,,2026-11-13,,Currency of each Note 35.11 instrument
+debt_ccy_currency,USD,,gosi,ANALYST,,2026-11-13,,
+debt_ccy_currency,USD,,fi_commercial,ANALYST,,2026-11-13,,
+debt_ccy_currency,SAR,,murabaha,ANALYST,,2026-11-13,,
+debt_ccy_currency,SAR,,sidf,ANALYST,,2026-11-13,,
+debt_ccy_currency,USD,,sukuk,ANALYST,,2026-11-13,,USD per Note 35.6(b); see debt_ccy_usd_m sukuk note
+debt_ccy_currency,SAR,,murabaha_wc,ANALYST,,2026-11-13,,
+debt_ccy_currency,SAR,,wakala,ANALYST,,2026-11-13,,
+debt_ccy_fixed,"sukuk,sidf",,,ANALYST,,2026-11-13,,"Fixed-rate instruments: sukuk (Note 35.6(b) 5.25%/5.50%) and SIDF (fixed_rate_borrowings Note 46.1.2 minus sukuk = SIDF exactly)"
+credit_passthrough_grid,"0.5,0.6,0.7,0.8,0.9,1.0",ratio,,ANALYST,,2026-11-13,,"Share of a price move that reaches segment EBITDA. 1.0 = costs fixed (stress). Axis, not an estimate: quarterly regression cannot identify it (docs/decisions.md)"
+credit_passthrough_report,"0.5,0.75,1.0",ratio,,ANALYST,,2026-11-13,,Pass-through values reported side by side in tables and overnight items
+credit_passthrough_legacy,1.0,ratio,,ANALYST,,2026-11-13,,Pass-through behind the legacy result keys (stochastic.* and overnight.qN without suffix) = fixed-cost stress
+passthrough_calib_quarters,"Q1-25,Q2-25,Q3-25,Q4-25,Q1-26,Q2-26",,,ANALYST,,2026-11-13,,Quarters tried for the pass-through regression; a segment uses those with every needed row
+on_curve_capex_points,"10000,15500,20000",SAR m,,ANALYST,,2026-11-13,,"Capex points for the Q5 breach curves; grid points, not a forecast (moved from code)"
+on_tail_figure_capex,"0,10000,15500,22000",SAR m,,ANALYST,,2026-11-13,,"Capex points drawn in the Q2 figure (moved from code)"
+on_vr_collar_ratio,0.5,ratio,,ANALYST,,2026-11-13,,Collar hedge ratio in the variance-reduction CRN rows (moved from code)
+pif_stake,0.6378,ratio,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,174,2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"""PIF, a sovereign wealth fund of Kingdom owns 63.78% of Maaden (31 December 2024: 65.22%)"""
+moodys_issuer_rating,Baa1,,06-Feb-2025,"Argaam, 'Moody's affirms Maaden's Baa1 rating with stable outlook', 6 Feb 2025",,2026-11-13,https://www.argaam.com/en/article/articledetail/id/1787958,"Secondary report of a Moody's action; outlook stable. Later actions not checked"
+moodys_standalone,baa3,,06-Feb-2025,"Argaam, 'Moody's affirms Maaden's Baa1 rating with stable outlook', 6 Feb 2025",,2026-11-13,https://www.argaam.com/en/article/articledetail/id/1787958,"""standalone credit assessment at baa3""; uplift reflects ""the strong likelihood of support in case of financial distress"" from PIF/government"
+pif_rating_moodys,Aa3,,06-Feb-2025,"Argaam, 'Moody's affirms Maaden's Baa1 rating with stable outlook', 6 Feb 2025",,2026-11-13,https://www.argaam.com/en/article/articledetail/id/1787958,PIF rating as quoted in the same article
+on_is_ce_rho,0.1,ratio,,ANALYST,,2026-11-13,,"Multi-level cross-entropy: elite share per round when the pilot has no breaches (Rubinstein and Kroese default range 0.01-0.1)"
+on_is_ce_max_iter,10,,,ANALYST,,2026-11-13,,Multi-level cross-entropy: maximum rounds before falling back to crude MC
+fixed_rate_borrowings,9643.64,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"192, Note 46.1.2",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"9,643,644,257. Exceeds sukuk 5,663.64 by 3,980.00 = SIDF USD 1,061.33m x 3.75, so SIDF is fixed-rate too"
+variable_rate_borrowings,22885.19,SAR m,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"192, Note 46.1.2",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"22,885,188,178, repricing 6 months or less. Fixed + variable = debt_principal_total 32,528.83"
+interest_rate_swaps_held,none,,31-Dec-25,Maaden Integrated Report 2025 incl. audited consolidated FS,"192, Note 46.1.2",2026-11-13,https://axvpvthrjz64.compat.objectstorage.me-jeddah-1.oraclecloud.com/maaden-website-assets/reports/annual-reports/maaden-ar-updated-ver---mar-26-eng-ver_compressed.pdf,"""As of 31 December 2025, no interest rate swaps contracts were held."""

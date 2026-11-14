@@ -66,13 +66,13 @@ Effort is agent working time. Total about 14-17 hours.
 - Accept: `git status --porcelain` is empty after a full `pytest` on a clean tree; new test asserts this by hashing `results/` before and after.
 
 ### C. Pass-through axis and full re-run (4 h)
-- [ ] C1 inputs. Append rows: `credit_passthrough_grid` (0.5..1.0 step 0.1), `credit_passthrough_report` (0.5, 0.75, 1.0), `passthrough_calib_quarters`, capex grid low = 0, the eight debt instrument rows (amount USD m, currency, Note 35.11 p.183, note "supplied by Salman, verify"), derived `floating_usd_share`. Extend `scripts/check_inputs.py`: instruments sum to principal within tolerance.
-- [ ] C2 `src/passthrough.py`: per-segment OLS of quarterly EBITDA on realized price x production x FX, slope with t-interval, n, R2, both the price x volume and price-only specs. Output to `credit.json` under `passthrough_regression`. Reuse the logic in `scripts/al_margin_diag.py`.
-- [ ] C3 `credit_mc.load_model(beta=...)`: `sens = beta * rev_sens`; keep `rev_sens` separately. Disruption keeps using `rev_sens` (lost revenue, costs fixed, documented severe end). Collars keep `q_fx`.
-- [ ] C4 Tier 2, Tier 3 C/E, and Q2-Q13 loop over the report set {0.5, 0.75, 1.0}; the Tier 2 breach-vs-capex surface uses the full grid. Results keyed `by_beta["0.50"]` etc. `beta = 1.0` must reproduce credit-core's numbers exactly.
-- [ ] C5 Fill the CI gaps found: frontier s* gets an interval (s* at LCB and UCB of p), funding-gap and volatility-attribution rows get pair-mean CIs, Q6 shares get CIs.
-- [ ] C6 Sensitivities, one table each: 2.5x threshold, 10% limit, OU, start from Oct-26 prices, gold at beta 1.0, severance as fixed charge.
-- [ ] C7 Regenerate all figures, tables, Excel sheets, README.
+- [x] C1 inputs. Append rows: `credit_passthrough_grid` (0.5..1.0 step 0.1), `credit_passthrough_report` (0.5, 0.75, 1.0), `passthrough_calib_quarters`, capex grid low = 0, the eight debt instrument rows (amount USD m, currency, Note 35.11 p.183, note "supplied by Salman, verify"), derived `floating_usd_share`. Extend `scripts/check_inputs.py`: instruments sum to principal within tolerance. **Done:** the USD shares are computed in `credit.debt_currency` rather than stored as a derived row. `check_inputs.py` checks instruments vs total, total x peg vs principal, and Note 46.1.2 fixed + variable. Added: Note 46.1.2 rows (fixed/variable borrowings, no swaps held); the floating share now comes from them (decisions 53), so SIDF is fixed and the floating split is 57.8% SAR / 42.2% USD, not 64/36.
+- [x] C2 `src/passthrough.py`: per-segment OLS of quarterly EBITDA on realized price x production x FX, slope with t-interval, n, R2, both the price x volume and price-only specs. Output to `credit.json` under `passthrough_regression`. Reuse the logic in `scripts/al_margin_diag.py`.
+- [x] C3 `credit_mc.load_model(beta=...)`: `sens = beta * rev_sens`; keep `rev_sens` separately. Disruption keeps using `rev_sens` (lost revenue, costs fixed, documented severe end). Collars keep `q_fx`.
+- [x] C4 Tier 2, Tier 3 C/E, and Q2-Q13 loop over the report set {0.5, 0.75, 1.0}; the Tier 2 breach-vs-capex surface uses the full grid. Results keyed `by_beta["0.50"]` etc. `beta = 1.0` must reproduce credit-core's numbers exactly. **Done:** beta = 1.0 reproduces credit-core exactly (checked key by key) except, on purpose: Tier 1 rate shock, Q11 and Q12 (floating share, decisions 53) and Q10 (12-month mean added, decisions 49). Tier 3 regression sensitivity runs per beta; input diagnostics and output analysis stay at 1.0 (they describe inputs and the estimator).
+- [x] C5 Fill the CI gaps found: frontier s* gets an interval (s* at LCB and UCB of p), funding-gap and volatility-attribution rows get pair-mean CIs, Q6 shares get CIs. **Done:** Tier 2 frontier reports s* at UCB, point and LCB; zero-hit proportions everywhere carry the rule-of-three bound (decisions 54), which fixes the volatility-attribution [0, 0]. The Q6 2020-22 share is a count of realized months inside a simulated band and is reported as a count, without a CI.
+- [x] C6 Sensitivities, one table each: 2.5x threshold, 10% limit, OU, start from Oct-26 prices, gold at beta 1.0, severance as fixed charge. **Done:** 2.5x threshold and 10% limit in every block; OU at each beta (Q5); start from 2026 prices, gold at 1.0, severance fixed under `passthrough.sensitivity`.
+- [x] C7 Regenerate all figures, tables, Excel sheets, README. **Done:** plus Excel Pass-through sheet and three new figures (`credit_passthrough.png`, `credit_passthrough_regression.png`, `credit_frontier_by_passthrough.png`).
 - Accept:
   - Test: `beta = 1` equals the old `group_ebitda` to 1e-9; `beta = 0` gives zero EBITDA variance; breach probability is monotone non-decreasing in `beta` on common draws.
   - Zero-capex P(breach 3.0x) reported at each `beta` with CI, with the mechanism stated (denominator volatility scales with `beta`). I report whatever comes out; I do not assert in advance that it falls below 5%.
@@ -81,28 +81,28 @@ Effort is agent working time. Total about 14-17 hours.
 - Risk: runtime triples (about 11 minutes for `--full`). Acceptable. If over 30 minutes, the 1M-path edge runs stay at beta 1.0 only.
 
 ### D. Disruption citations (1 h)
-- [ ] Web search for dated, sourced events: Hormuz (1984-88 tanker war, 2019 incidents), Red Sea / Bab el-Mandeb (2023-24 diversions, with duration and traffic-drop figures), Gulf port or plant outages affecting Ma'aden if disclosed. Each row: event, dates, duration, measured effect, URL, date retrieved, into `inputs/disruption_events.csv`, and mapped to the grid cell it motivates in `decisions.md` section 15.
+- [x] Web search for dated, sourced events: Hormuz (1984-88 tanker war, 2019 incidents), Red Sea / Bab el-Mandeb (2023-24 diversions, with duration and traffic-drop figures), Gulf port or plant outages affecting Ma'aden if disclosed. Each row: event, dates, duration, measured effect, URL, date retrieved, into `inputs/disruption_events.csv`, and mapped to the grid cell it motivates in `decisions.md` section 15. **Done:** four events in `inputs/disruption_events.csv`; 12-month mean added; mapping in decisions 49.
 - Accept: every grid parameter either maps to a cited event or is labelled "scenario, no citation". URLs fetched and quoted, not recalled. If web access fails: `docs/TODO_citations.md` with the exact searches to run.
 - The grid stays a scenario grid. Citations justify ranges; they are not a frequency calibration.
 
 ### E. interview_qa Q17 (0.5 h)
-- [ ] Search for the Moody's rating action and PIF stake. If a primary or reputable source is found, add input rows with URL and rewrite Q17 from them in `build_interview_qa.py`. If not, the answer says "unsourced" and drops the Baa1/baa3 explanation.
-- [ ] Same pass for the other unsourced claims: covenant non-disclosure (cite Note 35.13), "mostly SAR" (replace with the new split), the 3.75 peg (cite SAMA).
+- [x] Search for the Moody's rating action and PIF stake. If a primary or reputable source is found, add input rows with URL and rewrite Q17 from them in `build_interview_qa.py`. If not, the answer says "unsourced" and drops the Baa1/baa3 explanation. **Done:** Argaam (secondary report of the Moody's affirmation) and FY25 FS p.174 for the PIF stake (63.78%, not 65%).
+- [x] Same pass for the other unsourced claims: covenant non-disclosure (cite Note 35.13), "mostly SAR" (replace with the new split), the 3.75 peg (cite SAMA). **Done:** also the swap position: Note 46.1.2 says no swaps were held at 31-Dec-25.
 - Accept: no rating, ownership or peg statement in `interview_qa.md` without a source line or the word "unsourced".
 
 ### Rate model (inside C, 0.5 h)
-- [ ] Try FRED's Saudi 3-month interbank series via `scripts/fetch_fred.py`; if available, commit the snapshot and report the SAIBOR-SOFR spread history. Vasicek stays fitted on SOFR either way. Peg rationale in `decisions.md`: fixed SAR/USD forces SAMA policy rates to track the Fed, so SOFR captures the common factor; the spread is the unmodelled residual. Applies to the 64% SAR floating share; the 36% USD share is SOFR directly.
+- [x] Try FRED's Saudi 3-month interbank series via `scripts/fetch_fred.py`; if available, commit the snapshot and report the SAIBOR-SOFR spread history. Vasicek stays fitted on SOFR either way. Peg rationale in `decisions.md`: fixed SAR/USD forces SAMA policy rates to track the Fed, so SOFR captures the common factor; the spread is the unmodelled residual. Applies to the 64% SAR floating share; the 36% USD share is SOFR directly. **Done:** FRED returned 404; no snapshot. Peg rationale in decisions 46.
 - Accept: `run_all.py` still never fetches.
 
 ### F. Deliverables (4 h)
 All numbers are injected by generator scripts from `results/*.json`; a test resolves every cited key.
-- [ ] `docs/draft_report.md`: marked DRAFT; five course sections; each number followed by its JSON key; results shown at beta 0.5 / 0.75 / 1.0.
-- [ ] `docs/final_report.md`: design decisions, challenges, what I learned, next steps, how the software works, alternatives and trade-offs, experiments, are results realistic, what experiments taught me, fit to class and IEOR (build plan section 5), How to run. Proposal promises table: backtest coverage (below the 90% target, stated), K-S and Lilliefors, exponential vs triangular, regression sensitivity, subset selection, pilot n0 = 100, CIs.
-- [ ] `docs/credit_memo.md`: two pages, committee format, numbers from results only.
-- [ ] `slides/presentation.pptx`: 9 slides via `scripts/build_slides.py` (python-pptx added to requirements, pinned). One claim and one figure per slide. Last slide poses the ending, does not give it.
-- [ ] `docs/video_script.md`: 10 minutes, labelled sections with durations, spoken register. Test rejects em dashes, semicolons, colons and parentheses in spoken lines.
-- [ ] README: "What's built" table with honest status, regenerated.
-- [ ] `docs/decisions.md`: new sections for pass-through axis, debt currency, drift, severance caveat, rate proxy, out-dir; every existing section checked for a plain-language reason.
+- [x] `docs/draft_report.md`: marked DRAFT; five course sections; each number followed by its JSON key; results shown at beta 0.5 / 0.75 / 1.0.
+- [x] `docs/final_report.md`: design decisions, challenges, what I learned, next steps, how the software works, alternatives and trade-offs, experiments, are results realistic, what experiments taught me, fit to class and IEOR (build plan section 5), How to run. Proposal promises table: backtest coverage (below the 90% target, stated), K-S and Lilliefors, exponential vs triangular, regression sensitivity, subset selection, pilot n0 = 100, CIs.
+- [x] `docs/credit_memo.md`: two pages, committee format, numbers from results only.
+- [x] `slides/presentation.pptx`: 9 slides via `scripts/build_slides.py` (python-pptx added to requirements, pinned). One claim and one figure per slide. Last slide poses the ending, does not give it.
+- [x] `docs/video_script.md`: 10 minutes, labelled sections with durations, spoken register. Test rejects em dashes, semicolons, colons and parentheses in spoken lines.
+- [x] README: "What's built" table with honest status, regenerated.
+- [x] `docs/decisions.md`: new sections for pass-through axis, debt currency, drift, severance caveat, rate proxy, out-dir; every existing section checked for a plain-language reason.
 - Accept: tests pass for key resolution, section headings, DRAFT marking, script punctuation; `.pptx` opens with python-pptx and has 8-10 slides each with one picture; no doc contains "PLACEHOLDER"-sourced numbers or the held-flat forecast.
 - Prose is first-draft and flagged as such; the first-person sections (what I learned, challenges) are written from the repo record and marked for you to rewrite in your own words.
 

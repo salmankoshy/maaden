@@ -26,6 +26,7 @@ def load_inputs(a=None):
         "finance_cost": a.num("finance_cost", FY),
         "principal": a.num("debt_principal_total", BS),
         "sukuk": a.num("sukuk_fixed_principal", BS),
+        "fixed_borrowings": a.num("fixed_rate_borrowings", BS),
         "maturities": {y: a.num("debt_maturity_principal", y) for y in MATURITY_YEARS},
         "r": a.num("effective_interest_rate", FY),
         "tau": a.num("tau_eff", FY),
@@ -41,8 +42,37 @@ def load_inputs(a=None):
     }
 
 
+def severance_fixed_inputs(inp, a=None):
+    """Sensitivity: the mining severance fee as a fixed annual charge at its FY25 level, with tau on income
+    recomputed without it. Base keeps severance inside tau_eff (income-based); see docs/decisions.md."""
+    a = a or Assumptions()
+    tau_ex = (a.num("zakat_expense", FY) - a.num("income_tax_credit", FY)) / a.num("profit_before_zakat_tax_severance", FY)
+    return {**inp, "tau": tau_ex, "tax_fixed": a.num("severance_fees", FY)}
+
+
+def debt_currency(a=None):
+    """Note 35.11 drawdown balances (USD m) by currency, and the floating split given the fixed instruments."""
+    a = a or Assumptions()
+    rows = a.df[(a.df.key == "debt_ccy_usd_m") & (a.df.period != "total")]
+    fixed = set(a.list("debt_ccy_fixed"))
+    out = []
+    for _, r in rows.iterrows():
+        out.append({"instrument": r.period, "usd_m": float(r.value), "currency": a.str("debt_ccy_currency", r.period),
+                    "fixed": r.period in fixed})
+    tot = sum(r["usd_m"] for r in out)
+    usd = sum(r["usd_m"] for r in out if r["currency"] == "USD")
+    flt = [r for r in out if not r["fixed"]]
+    flt_tot = sum(r["usd_m"] for r in flt)
+    flt_usd = sum(r["usd_m"] for r in flt if r["currency"] == "USD")
+    return {"instruments": out, "sum_usd_m": tot, "stated_total_usd_m": a.num("debt_ccy_usd_m", "total"),
+            "usd_share_total": usd / tot, "sar_share_total": 1 - usd / tot,
+            "floating_sum_usd_m": flt_tot, "usd_share_floating": flt_usd / flt_tot, "sar_share_floating": 1 - flt_usd / flt_tot,
+            "fixed_share_note_35_11": 1 - flt_tot / tot}
+
+
 def floating_share(inp):
-    return 1 - inp["sukuk"] / inp["principal"]
+    """Share of principal at a variable rate: 1 - fixed-rate borrowings (sukuk and SIDF, Note 46.1.2) / principal."""
+    return 1 - inp["fixed_borrowings"] / inp["principal"]
 
 
 def metrics(inp):
@@ -89,7 +119,7 @@ def waterfall(ebitda, capex, inp, rate=None):
     interest, tax, fcf = np.empty(E.shape), np.empty(E.shape), np.empty(E.shape)
     for t in range(n):
         interest[..., t] = r * D[..., t]
-        tax[..., t] = inp["tau"] * np.maximum(E[..., t] - inp["da"] - interest[..., t], 0)
+        tax[..., t] = inp["tau"] * np.maximum(E[..., t] - inp["da"] - interest[..., t], 0) + inp.get("tax_fixed", 0.0)
         fcf[..., t] = E[..., t] - interest[..., t] - tax[..., t] - capex - inp["nci"]
         D[..., t + 1] = D[..., t] - fcf[..., t]
     return {"E": E, "D": D, "interest": interest, "tax": tax, "fcf": fcf, "L": leverage(D[..., 1:] - liquid, E)}

@@ -762,6 +762,7 @@
       "share_resamples_no_reversion": 0.86
     }
   },
+  "passthrough_beta": 1.0,
   "rows": [
     {
       "capex": 0.0,

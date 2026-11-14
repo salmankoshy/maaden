@@ -1,12 +1,19 @@
 """Generate docs/interview_qa.md from results/credit.json. Numbers are read, never typed."""
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.inputs import Assumptions  # noqa: E402
 
 
 def _core_items(c):
     b, m, s = c["base"], c["metrics"], c["stochastic"]
+    dc = c["debt_currency"]
+    a = Assumptions()
+    ext = {"pif_stake": a.num("pif_stake", "31-Dec-25"), "moodys_issuer_rating": a.str("moodys_issuer_rating", "06-Feb-2025"),
+           "moodys_standalone": a.str("moodys_standalone", "06-Feb-2025")}
     th = b["thresholds"]
     low, high = th["low"], th["high"]
     be = {(r["scenario"], r["threshold"]): r for r in c["breakeven"]}
@@ -39,9 +46,9 @@ def _core_items(c):
          "borrowings - cash - time deposits", "total_borrowings, cash_and_equivalents, time_deposits, lease_liabilities (31-Dec-25)"),
         (f"Why {high}x? Is that a covenant?",
          f"No. {ceiling} is the top of management's {target} target range, so it is a management ceiling. "
-         f"A covenant is a limit in a loan agreement that can trigger default; Ma'aden does not disclose covenant levels, so I cannot test one. "
+         f"A covenant is a limit in a loan agreement that can trigger default. The FY25 statements say certain borrowings carry financial covenants and that the group complied at 31-Dec-25, but they do not give the levels, so I cannot test one. "
          f"The {low}x line is my own earlier warning level inside that range.",
-         "policy input, not derived", "target_nd_ebitda_low, target_nd_ebitda_high (policy); credit_threshold (ANALYST)"),
+         "policy input, not derived", "target_nd_ebitda_low, target_nd_ebitda_high (policy); credit_threshold (ANALYST); covenants_disclosed (FY25), FY25 FS Note 35.13 p.184"),
         ("How much can EBITDA fall before leverage hits those levels?",
          f"On today's net debt, EBITDA would have to fall {100 * m['ebitda_cushion']['low']:.1f}% to reach {low}x and {100 * m['ebitda_cushion']['high']:.1f}% to reach {high}x. "
          f"That is a large cushion, but it holds debt still. The capex programme is what erodes it, which is why the waterfall matters more than the static number.",
@@ -64,14 +71,16 @@ def _core_items(c):
          f"Interest cover is simply how many times operating earnings pay the interest bill. It is comfortable today, but debt rises in the capex scenarios.",
          "EBITDA / interest", "group_ebitda; interest_expense_borrowings; finance_cost (FY25)"),
         ("How exposed is Ma'aden to interest rates?",
-         f"About {100 * m['floating_share']:.1f}% of principal is floating, meaning its rate resets with the market; only the sukuk (Islamic bonds) of {b['sukuk']:,.2f} are fixed. "
+         f"About {100 * m['floating_share']:.1f}% of principal is floating, meaning its rate resets with the market; the fixed part is the sukuk (Islamic bonds) and the SIDF loans, per the FY25 interest rate risk note. "
          f"A {b['shock_bp']:.0f} bp rise, where 100 bp is one percentage point, costs about SAR {m['rate_shock_cost']:,.1f}m a year on today's principal. "
-         f"It lowers the flat {high}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}.",
-         "floating share = 1 - sukuk / principal; cost = share * principal * shock", "sukuk_fixed_principal, debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST)"),
+         f"It lowers the flat {high}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. "
+         f"By currency, {100 * dc['usd_share_total']:.0f}% of drawn debt is in US dollars, including the sukuk, and of the floating part {100 * dc['sar_share_floating']:.0f}% is in riyals and {100 * dc['usd_share_floating']:.0f}% in dollars.",
+         "floating share = 1 - fixed-rate borrowings / principal; cost = share * principal * shock; currency split from Note 35.11 drawdowns",
+         "fixed_rate_borrowings (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)"),
         ("Does Ma'aden hedge that with interest rate swaps?",
-         "An interest rate swap (IRS) exchanges floating payments for fixed ones. I have not sourced Ma'aden's swap position (NOT_FILLED; check the derivatives and financial risk notes in the FY25 audited statements), so the model treats all non-sukuk debt as floating. "
-         "If swaps exist, my rate sensitivity overstates the true exposure, and the swapped share is the first thing I would add.",
-         "not modeled", "NOT_FILLED: FY25 audited FS, financial risk management notes"),
+         "An interest rate swap (IRS) exchanges floating payments for fixed ones. Not at the moment: the FY25 statements say swaps were used in prior periods but none were held at 31 December 2025. "
+         "So the whole variable-rate share is open to rates, and the pay-fixed swap in the simulation is a policy Ma'aden could add, not one it has.",
+         "not modeled as held; Q11 tests adding one", "interest_rate_swaps_held (FY25 FS Note 46.1.2 p.192)"),
         ("Tell me about the 2030 maturity wall.",
          f"SAR {wall['principal']:,.2f}m, or {100 * wall['share']:.1f}% of principal, falls due in 2030, the largest single year in the schedule. A maturity wall is a year where a lot of debt comes due at once. "
          f"My model assumes it is refinanced, so it changes nothing in the debt path; refinancing risk is shown beside the model, not inside it.",
@@ -95,9 +104,10 @@ def _core_items(c):
          f"The gap exists because only {100 * m['floating_share']:.1f}% of debt reprices, so the blended rate moves from {100 * b['r']:.2f}% to {100 * b['r_shock_floating']:.2f}%, not to {100 * b['r_shock_all']:.2f}%.",
          "r + floating share * shock", "effective_interest_rate (FY25); floating share rows; credit_rate_shock_bp"),
         ("What about PIF support and the rating gap, Baa1 versus baa3?",
-         "PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. As I understand it, Baa1 would be Moody's final rating and baa3 its standalone view of the company, so the gap would reflect expected support. "
-         "I have not sourced the Moody's note or PIF's stake (NOT_FILLED; Moody's rating action via Argaam, and the FY25 annual report), so I would confirm both before relying on this. My model gives no credit for support: it is a standalone cash view.",
-         "not modeled", "NOT_FILLED: Moody's rating action; FY25 annual report"),
+         f"PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. It owned {100 * ext['pif_stake']:.2f}% of Ma'aden at 31-Dec-25 per the FY25 statements. "
+         f"Moody's rates Ma'aden {ext['moodys_issuer_rating']} with a standalone credit assessment of {ext['moodys_standalone']}; as reported on Argaam in February 2025, the uplift reflects a strong likelihood of support from PIF and the government in distress. I have not read the Moody's report itself or checked for later actions. "
+         "My model gives no credit for support: it is a standalone cash view, so it speaks to the baa3 part, not the Baa1.",
+         "not modeled", "pif_stake (31-Dec-25), FY25 FS p.174; moodys_issuer_rating, moodys_standalone (06-Feb-2025), Argaam (secondary report of the Moody's action)"),
         ("What does the model ignore?",
          "It ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. "
          "It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the FY25 balance sheet because H1-26 is still pending.",
@@ -107,7 +117,7 @@ def _core_items(c):
          "The limits are that I have not machine-recalculated the Excel file in a spreadsheet engine, and the extracted inputs still need a check against the PDFs.",
          "repo controls", "inputs/assumptions.csv; tests/; TIER1_REPORT.md"),
         ("What would you do next?",
-         "First, move to the H1-26 balance sheet and source covenants, swaps and the sovereign support case. Then add EBITDA from new capacity with a capex schedule by project, since a flat number is my weakest input. "
+         "First, move to the H1-26 balance sheet and source covenant terms and the sovereign support case. Then add EBITDA from new capacity with a capex schedule by project, since a flat number is my weakest input. "
          "Then I would replace permanent price shocks with a mean-reverting price model if the data supports it, and add input costs that move with DAP.",
          "plan, no numbers", "maaden-build-plan.md"),
     ]

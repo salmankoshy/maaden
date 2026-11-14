@@ -106,7 +106,7 @@ def stochastic_section(c):
     p = s["ebitda_percentiles"]
     return f"""### Stochastic layer (Tier 2)
 
-The same waterfall, run on {s['n_paths']:,} antithetic paths (seed {s['seed']}) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: {sig}. Each commodity moves its segment's EBITDA on FY25 production with costs fixed.
+The same waterfall, run on {s['n_paths']:,} antithetic paths (seed {s['seed']}) with common random numbers across capex. Aluminium, DAP and gold follow correlated zero-drift GBM with annual steps from their FY25 Pink Sheet averages. Annualized sigma: {sig}. Each commodity moves its segment's EBITDA on FY25 production. The table below is at pass-through 1.0 (costs fixed, the stress case); `docs/draft_report.md` shows 0.5, 0.75 and 1.0 side by side, and `results/figures/credit_passthrough.png` the full axis.
 
 | Capex (SAR m a year) | Threshold | P(L_2030 > x), 95% CI | P(max L > x), 95% CI |
 |---|---|---|---|
@@ -122,7 +122,7 @@ Breach curve, {s['breach_curve']['label']}: [figure](results/figures/credit_mc_b
 
 - Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. Unit-root tests do not reject this, but they have low power (`docs/decisions.md` section 25).
 - No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
-- Fixed costs: input costs do not move with product prices, and FY25 production is held constant, so there is no natural hedge and no volume response.
+- Pass-through is not estimated: quarterly regressions cannot pin it (`passthrough_regression`), so results span 0.5 to 1.0. FY25 production is held constant, so there is no volume response.
 - Refinancing is assumed, as in the deterministic core.
 - Sigma is monthly volatility x sqrt(12), which is below the 12-month volatility in the same data (`docs/decisions.md` section 25). Each annual price is one GBM step used as a full-year average.
 - DAP returns have fat tails; normality is rejected for DAP but not for aluminium or gold.
@@ -139,6 +139,8 @@ def built_section(c):
     feas = lambda v: "infeasible" if v is None else f"SAR {v:,.0f}m"
     edge = q12["zero_capex_no_policy_large_sample"][0]["constant_rate"]
     q5 = o["q5_ou"]["rows"][0]
+    pt = c["passthrough"]
+    z = " / ".join(f"{100 * v['zero_capex']['high']['p']:.2f}%" for v in pt["by_beta"].values())
     rows = [
         ("Tier 1", "Deterministic waterfall, breakevens, funding gap, Excel", "src/credit.py, src/credit_xlsx.py", "built"),
         ("Tier 2", "Correlated GBM, antithetic + CRN, breach vs capex", "src/credit_mc.py", "built"),
@@ -152,17 +154,20 @@ def built_section(c):
         ("Q7", "Black-76 zero-cost aluminium collar", "src/options.py, src/collar.py", "built"),
         ("Q8", "Asian collar, geometric control variate", "src/options.py", "built"),
         ("Q9", "Capex deferral policy grid", "src/policy_sim.py", "built"),
-        ("Q10", "Compound Poisson export outages", "src/disruption.py", "built; event citations TODO"),
+        ("Q10", "Compound Poisson export outages; grid informed by cited events", "src/disruption.py, inputs/disruption_events.csv", "built"),
         ("Q11", "Vasicek (SOFR proxy) and pay-fixed swap", "src/rates.py", "built"),
         ("Q12", f"KN + subset selection; frontier at 5%: no policy {feas(f0['gbm_0.05'])} (zero-capex p {100 * edge['p']:.2f}%), 75% collar {feas(fh['gbm_0.05'])}", "src/optimize.py", "built"),
         ("Q13", "Variance-reduction summary at equal n", "src/vr_summary.py", "built"),
         ("Q14", "Excel Policies and Frontier value sheets", "src/credit_xlsx.py", "built"),
         ("Q15", "Draft report, slides outline, interview Q&A, decisions", "scripts/build_*.py, docs/", "draft"),
+        ("Pass-through", f"Cost pass-through axis {pt['grid'][0]:g}-{pt['grid'][-1]:g}; zero-capex breach {z} at {', '.join(f'{float(b):.2f}' for b in pt['by_beta'])}; regression finding", "src/passthrough.py, src/credit_passthrough.py", "built"),
+        ("Debt", "Currency split (Note 35.11), floating share from Note 46.1.2", "src/credit.py", "built"),
+        ("Final", "Final report, credit memo, video script, slides", "scripts/build_final_docs.py, scripts/build_slides.py", "draft; prose to be rewritten by the owner"),
     ]
     body = "\n".join(f"| {a} | {b} | `{m}` | {st} |" for a, b, m, st in rows)
     return f"""## What's built
 
-Capex is a flat annual amount over 2026-2030 in every item; results are reported across a capex grid. Overnight items (Q2-Q14) are recomputed by `python scripts/run_all.py --full`; their results are under `overnight` in `results/credit.json`.
+Capex is a constant annual amount over 2026-2030 in every item; results are reported across a capex grid, and 2026 guidance is a marker, not a forecast. Cost pass-through (the share of a revenue change that reaches EBITDA) is an axis: results are shown at 0.5, 0.75 and 1.0, where 1.0 means costs are fixed (a stress). Overnight items (Q2-Q13) are recomputed by `python scripts/run_all.py --full` at those three values; results are under `overnight` in `results/credit.json` (pass-through 1.0 at the plain key, others with a `__beta0.50` / `__beta0.75` suffix).
 
 | Item | What | Code | Status |
 |---|---|---|---|

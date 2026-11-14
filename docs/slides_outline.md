@@ -1,51 +1,66 @@
 # Slides outline (DRAFT)
 
-Eight slides, one claim and one figure each. Numbers carry their credit.json key path.
+9 slides, one claim and one figure each. Built by `scripts/build_slides.py` into `slides/presentation.pptx`. Numbers carry their credit.json key path; slide figures are at pass-through 1.0 unless named.
 
 ## 1. The question
 
-- Claim: How much flat capex can Ma'aden carry to 2030 before net debt / EBITDA passes 3.0x?
+- Claim: How much constant capex can Ma'aden carry to 2030 before net debt / EBITDA passes 3.0x?
 - Figure: `results/figures/credit_breakeven.png`
-- Support: Leverage at 31-Dec-25 1.34x [`metrics.leverage`].
+- Support: Leverage at 31-Dec-25 1.34x; flat-EBITDA breakeven 17.1bn a year.
+- Keys: `metrics.leverage`, `breakeven[1].breakeven_capex`
 
 ## 2. Flat EBITDA hides the risk
 
 - Claim: Deterministic breakevens look comfortable; price paths do not.
 - Figure: `results/figures/credit_mc_breach_vs_capex.png`
-- Support: P(max L > 3.0x) at a constant capex equal to 2026 guidance (grid point, not a forecast) 56.57% [`stochastic.headline[2].any_year.p`].
+- Support: P(max L > 3.0x) at 15.5bn a year, pass-through 0.50 / 0.75 / 1.00: 46.5% / 52.7% / 56.6%.
+- Keys: `passthrough.by_beta["0.50"].headline[2].any_year`, `passthrough.by_beta["0.75"].headline[2].any_year`, `passthrough.by_beta["1.00"].headline[2].any_year`
 
-## 3. Zero capex already sits at the 5% limit
+## 3. Costs decide the answer
 
-- Claim: Without a policy, the 5% frontier is infeasible; DAP volatility through fixed costs drives it.
+- Claim: Zero-capex breach goes from about 5% to near zero as pass-through falls from 1.0 to 0.5.
+- Figure: `results/figures/credit_passthrough.png`
+- Support: Zero-capex P(max L > 3.0x), 0.50 / 0.75 / 1.00: 0.00% / 0.29% / 5.22%.
+- Keys: `passthrough.by_beta["0.50"].zero_capex.high`, `passthrough.by_beta["0.75"].zero_capex.high`, `passthrough.by_beta["1.00"].zero_capex.high`
+
+## 4. The data cannot pick a pass-through
+
+- Claim: Six quarters give intervals that contain both 0.5 and 1.0.
+- Figure: `results/figures/credit_passthrough_regression.png`
+- Support: Aluminium 0.651 (-0.324 to 1.63); phosphate 1.52 (-2.13 to 5.17).
+- Keys: `passthrough_regression.segments`
+
+## 5. Collars buy little
+
+- Claim: A 75% aluminium collar moves the frontier by a few hundred million at most.
 - Figure: `results/figures/q12_frontier.png`
-- Support: 1M-path zero-capex breach 5.04% [`overnight.q12_optimize.zero_capex_no_policy_large_sample[0].constant_rate.p`]; with DAP sigma zero 0.00% [`overnight.q12_optimize.zero_capex_breach_by_volatility_source.dap_sigma_zero.p`].
+- Support: Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: 9.2bn / 4.9bn / infeasible vs 9.5bn / 5.3bn / 0.5bn.
+- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.05"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.05"]`, `overnight.q12_optimize.frontier[0]["gbm_0.05"]`
 
-## 4. Collars buy a few hundred million
-
-- Claim: A 75% aluminium collar makes 5% feasible only at low capex.
-- Figure: `results/figures/q7_collar.png`
-- Support: Frontier at 5% with a 75% collar SAR 494m [`overnight.q12_optimize.frontier[12]["gbm_0.05"]`].
-
-## 5. Deferral trades EBITDA for headroom
+## 6. Deferral trades EBITDA for headroom
 
 - Claim: Deferral cuts breach most at high capex and leaves a backlog past 2030.
 - Figure: `results/figures/q9_deferral.png`
-- Support: See overnight.q9_deferral rows by capex.
+- Support: Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: -19.97 pts / -9.73 pts / -5.27 pts.
+- Keys: `overnight["q9_deferral__beta0.50"].rows[298].diff`, `overnight["q9_deferral__beta0.75"].rows[298].diff`, `overnight.q9_deferral.rows[298].diff`
 
-## 6. Model risk is as large as policy
+## 7. Long outages are the largest single risk
 
-- Claim: GBM and OU disagree by more than any policy moves the result.
+- Claim: Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.
+- Figure: `results/figures/q10_disruption.png`
+- Support: Outages 0.5/yr, 12-month mean, 50% haircut, 16bn: +41.24 pts / +32.84 pts / +25.99 pts.
+- Keys: `overnight["q10_disruption__beta0.50"].rows[560].diff`, `overnight["q10_disruption__beta0.75"].rows[560].diff`, `overnight.q10_disruption.rows[560].diff`
+
+## 8. Model risk is as large as policy
+
+- Claim: GBM and OU disagree by more than the hedge moves the result; bands under-cover.
 - Figure: `results/figures/q5_ou_vs_gbm.png`
-- Support: Zero capex: GBM 5.22% [`overnight.q5_ou.rows[0].p_gbm.p`] vs OU 0.32% [`overnight.q5_ou.rows[0].p_ou_hat.p`].
+- Support: Zero capex GBM vs OU at pass-through 1.0: 5.22% vs 0.32%; DAP band coverage 77.0% vs 90% target.
+- Keys: `overnight.q5_ou.rows[0]`, `overnight.q6_backtest.rolling.dap.full.gbm`
 
-## 7. The bands are too narrow
+## 9. What a lender needs to know
 
-- Claim: Rolling 12-month bands cover under the 90% target; 2020-22 broke them.
-- Figure: `results/figures/q6_coverage.png`
-- Support: DAP GBM coverage 77.02% [`overnight.q6_backtest.rolling.dap.full.gbm.coverage`].
-
-## 8. What to fix next
-
-- Claim: Variable costs and a capex schedule matter more than more hedging.
-- Figure: `results/figures/q13_variance_reduction.png`
-- Support: Inputs Salman must supply: cost linkage, project schedule, covenants.
+- Claim: Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.
+- Figure: `results/figures/credit_frontier_by_passthrough.png`
+- Support: Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; guidance 15.5bn.
+- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`

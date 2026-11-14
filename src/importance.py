@@ -15,12 +15,34 @@ def breach(Z, capex, inp, model, x):
     return (credit.waterfall(E, capex, inp)["L"] > x).any(axis=1)
 
 
-def shift_from_pilot(capex, inp, model, x, n_pilot, rng):
-    """One-step cross-entropy shift: the average standard normal among breaching pilot paths. For a Gaussian family
-    this mean is the minimizer of the cross-entropy to the zero-variance density, estimated from the pilot."""
-    Z = rng.standard_normal((n_pilot, len(inp["years"]), len(credit_mc.COMMODITIES)))
+def max_leverage(Z, capex, inp, model):
+    E = credit_mc.group_ebitda(credit_mc.simulate_prices(Z, model), model)
+    return credit.waterfall(E, capex, inp)["L"].max(axis=1)
+
+
+def shift_from_pilot(capex, inp, model, x, n_pilot, rng, rho=None, max_iter=None):
+    """Cross-entropy mean shift for a Gaussian family (Rubinstein and Kroese, multi-level CE).
+    One step when the pilot already has breaches: mu = mean standard normal among breaching paths (the CE minimizer
+    for the zero-variance density). If it has none and rho is given, raise the level gradually: each round samples
+    N(mu, I), sets the level to min(x, (1 - rho) quantile of max L), and updates mu to the likelihood-ratio-weighted
+    mean of Z over paths at or above the level. Stops when the level reaches x. Returns zeros (crude MC) if it
+    never gets there."""
+    shape = (n_pilot, len(inp["years"]), len(credit_mc.COMMODITIES))
+    mu = np.zeros(shape[1:])
+    Z = rng.standard_normal(shape)
     flags = breach(Z, capex, inp, model, x)
-    return Z[flags].mean(axis=0)
+    if flags.any() or rho is None:
+        return Z[flags].mean(axis=0) if flags.any() else mu
+    for _ in range(int(max_iter)):
+        s = max_leverage(Z, capex, inp, model)
+        level = min(x, float(np.quantile(s, 1 - rho)))
+        elite = s >= level
+        w = likelihood_ratio(Z[elite], mu)
+        mu = (w[:, None, None] * Z[elite]).sum(axis=0) / w.sum()
+        if level >= x:
+            return mu
+        Z = rng.standard_normal(shape) + mu
+    return np.zeros(shape[1:])
 
 
 def estimate(capex, inp, model, x, mu, n, rng, z):
@@ -41,13 +63,14 @@ def crude(capex, inp, model, x, n, rng, z):
     return {"p": p, "se": se, "lo": p - z * se, "hi": p + z * se}
 
 
-def compare(capex, inp, model, x, n_pilot, n, seed, z):
+def compare(capex, inp, model, x, n_pilot, n, seed, z, rho=None, max_iter=None):
     """IS vs crude at equal n on independent streams. SE ratio is crude SE / IS SE."""
-    mu = shift_from_pilot(capex, inp, model, x, n_pilot, np.random.default_rng([seed, 41]))
+    mu = shift_from_pilot(capex, inp, model, x, n_pilot, np.random.default_rng([seed, 41]), rho, max_iter)
     i = estimate(capex, inp, model, x, mu, n, np.random.default_rng([seed, 42]), z)
     c = crude(capex, inp, model, x, n, np.random.default_rng([seed, 43]), z)
     gap = abs(i["p"] - c["p"])
+    ratio = c["se"] / i["se"] if i["se"] > 0 else None
     return {"capex": float(capex), "x": x, "n": n, "n_pilot": n_pilot, "is": i, "crude": c,
-            "se_ratio_crude_over_is": c["se"] / i["se"], "variance_reduction_factor": (c["se"] / i["se"])**2,
+            "se_ratio_crude_over_is": ratio, "variance_reduction_factor": ratio**2 if ratio is not None else None,
             "abs_gap": gap, "combined_half_width": z * float(np.hypot(i["se"], c["se"])),
             "mu_norm": float(np.sqrt((mu**2).sum())), "mu_by_factor": mu.sum(axis=0).tolist()}

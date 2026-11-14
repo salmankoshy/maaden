@@ -25,10 +25,10 @@ Net debt is borrowings of 32,429.42 less cash of 10,583.55 and time deposits of 
 
 ## 4. Why 3.0x? Is that a covenant?
 
-No. 3x is the top of management's 2-3x target range, so it is a management ceiling. A covenant is a limit in a loan agreement that can trigger default; Ma'aden does not disclose covenant levels, so I cannot test one. The 2.5x line is my own earlier warning level inside that range.
+No. 3x is the top of management's 2-3x target range, so it is a management ceiling. A covenant is a limit in a loan agreement that can trigger default. The FY25 statements say certain borrowings carry financial covenants and that the group complied at 31-Dec-25, but they do not give the levels, so I cannot test one. The 2.5x line is my own earlier warning level inside that range.
 
 - Formula: policy input, not derived
-- Source: target_nd_ebitda_low, target_nd_ebitda_high (policy); credit_threshold (ANALYST)
+- Source: target_nd_ebitda_low, target_nd_ebitda_high (policy); credit_threshold (ANALYST); covenants_disclosed (FY25), FY25 FS Note 35.13 p.184
 
 ## 5. How much can EBITDA fall before leverage hits those levels?
 
@@ -67,17 +67,17 @@ EBITDA covers interest on borrowings 8.76 times, or 7.44 times on total finance 
 
 ## 10. How exposed is Ma'aden to interest rates?
 
-About 82.6% of principal is floating, meaning its rate resets with the market; only the sukuk (Islamic bonds) of 5,663.64 are fixed. A 100 bp rise, where 100 bp is one percentage point, costs about SAR 268.7m a year on today's principal. It lowers the flat 3.0x breakeven from 17,113 to 16,817.
+About 70.4% of principal is floating, meaning its rate resets with the market; the fixed part is the sukuk (Islamic bonds) and the SIDF loans, per the FY25 interest rate risk note. A 100 bp rise, where 100 bp is one percentage point, costs about SAR 228.9m a year on today's principal. It lowers the flat 3.0x breakeven from 17,113 to 16,861. By currency, 47% of drawn debt is in US dollars, including the sukuk, and of the floating part 58% is in riyals and 42% in dollars.
 
-- Formula: floating share = 1 - sukuk / principal; cost = share * principal * shock
-- Source: sukuk_fixed_principal, debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST)
+- Formula: floating share = 1 - fixed-rate borrowings / principal; cost = share * principal * shock; currency split from Note 35.11 drawdowns
+- Source: fixed_rate_borrowings (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)
 
 ## 11. Does Ma'aden hedge that with interest rate swaps?
 
-An interest rate swap (IRS) exchanges floating payments for fixed ones. I have not sourced Ma'aden's swap position (NOT_FILLED; check the derivatives and financial risk notes in the FY25 audited statements), so the model treats all non-sukuk debt as floating. If swaps exist, my rate sensitivity overstates the true exposure, and the swapped share is the first thing I would add.
+An interest rate swap (IRS) exchanges floating payments for fixed ones. Not at the moment: the FY25 statements say swaps were used in prior periods but none were held at 31 December 2025. So the whole variable-rate share is open to rates, and the pay-fixed swap in the simulation is a policy Ma'aden could add, not one it has.
 
-- Formula: not modeled
-- Source: NOT_FILLED: FY25 audited FS, financial risk management notes
+- Formula: not modeled as held; Q11 tests adding one
+- Source: interest_rate_swaps_held (FY25 FS Note 46.1.2 p.192)
 
 ## 12. Tell me about the 2030 maturity wall.
 
@@ -109,17 +109,17 @@ I would not defend the level. Simulated 2030 EBITDA ranges from 2,016 to 36,862 
 
 ## 16. How does the +100 bp shock on floating debt differ from shocking all debt?
 
-Shocking all debt gives a 3.0x breakeven of 16,755, and shocking only the floating share gives 16,817. The gap exists because only 82.6% of debt reprices, so the blended rate moves from 5.38% to 6.21%, not to 6.38%.
+Shocking all debt gives a 3.0x breakeven of 16,755, and shocking only the floating share gives 16,861. The gap exists because only 70.4% of debt reprices, so the blended rate moves from 5.38% to 6.08%, not to 6.38%.
 
 - Formula: r + floating share * shock
 - Source: effective_interest_rate (FY25); floating share rows; credit_rate_shock_bp
 
 ## 17. What about PIF support and the rating gap, Baa1 versus baa3?
 
-PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. As I understand it, Baa1 would be Moody's final rating and baa3 its standalone view of the company, so the gap would reflect expected support. I have not sourced the Moody's note or PIF's stake (NOT_FILLED; Moody's rating action via Argaam, and the FY25 annual report), so I would confirm both before relying on this. My model gives no credit for support: it is a standalone cash view.
+PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. It owned 63.78% of Ma'aden at 31-Dec-25 per the FY25 statements. Moody's rates Ma'aden Baa1 with a standalone credit assessment of baa3; as reported on Argaam in February 2025, the uplift reflects a strong likelihood of support from PIF and the government in distress. I have not read the Moody's report itself or checked for later actions. My model gives no credit for support: it is a standalone cash view, so it speaks to the baa3 part, not the Baa1.
 
 - Formula: not modeled
-- Source: NOT_FILLED: Moody's rating action; FY25 annual report
+- Source: pif_stake (31-Dec-25), FY25 FS p.174; moodys_issuer_rating, moodys_standalone (06-Feb-2025), Argaam (secondary report of the Moody's action)
 
 ## 18. What does the model ignore?
 
@@ -137,7 +137,7 @@ Every input sits in one file with its source and page, the code has no hard-code
 
 ## 20. What would you do next?
 
-First, move to the H1-26 balance sheet and source covenants, swaps and the sovereign support case. Then add EBITDA from new capacity with a capex schedule by project, since a flat number is my weakest input. Then I would replace permanent price shocks with a mean-reverting price model if the data supports it, and add input costs that move with DAP.
+First, move to the H1-26 balance sheet and source covenant terms and the sovereign support case. Then add EBITDA from new capacity with a capex schedule by project, since a flat number is my weakest input. Then I would replace permanent price shocks with a mean-reverting price model if the data supports it, and add input costs that move with DAP.
 
 - Formula: plan, no numbers
 - Source: maaden-build-plan.md
@@ -207,14 +207,14 @@ In a severe scenario (0.5 outages a year, 6-month mean, 50% volume lost) breach 
 
 ## 30. Is floating-rate exposure a big deal?
 
-No. With Vasicek fitted to SOFR as a SAIBOR proxy, the 5-year swap rate is 4.28%, and swapping half the floating debt changes breach at 16bn by +0.07 pts [-0.04, +0.18]. Rate risk is small next to commodity risk.
+No. With Vasicek fitted to SOFR as a SAIBOR proxy, the 5-year swap rate is 4.28%, and swapping half the floating debt changes breach at 16bn by +0.04 pts [-0.06, +0.14]. Rate risk is small next to commodity risk.
 
 - Formula: Vasicek closed-form par swap
 - Source: overnight.q11_rates
 
 ## 31. So how much capex can Ma'aden carry?
 
-Under this model, very little at a strict limit. At zero capex the no-policy breach probability is 5.04% [4.99, 5.08] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is infeasible; a 75% collar makes it SAR 494m. At 10% the no-policy frontier is SAR 2,686m. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is 0.0%. That is a model-risk caveat, not a verdict on the company.
+Under this model, very little at a strict limit. At zero capex the no-policy breach probability is 5.04% [4.99, 5.08] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is infeasible; a 75% collar makes it SAR 473m. At 10% the no-policy frontier is SAR 2,664m. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is 0.0%. That is a model-risk caveat, not a verdict on the company.
 
 - Formula: s* = max capex with UCB95 <= limit; KN selection
 - Source: overnight.q12_optimize

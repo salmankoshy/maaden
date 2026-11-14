@@ -9,9 +9,9 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_analysis, credit_mc, credit_xlsx, plots  # noqa: E402
+from src import credit, credit_analysis, credit_mc, credit_passthrough, credit_xlsx, passthrough, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
-from src.report_utils import clean, git_hash, load_items, out_root, set_out_dir_from_argv  # noqa: E402
+from src.report_utils import clean, git_hash, load_items, out_root, set_out_dir_from_argv, zero_hit_bounds  # noqa: E402
 
 set_out_dir_from_argv(sys.argv)
 RES = out_root()
@@ -55,7 +55,12 @@ def build():
         "output_analysis": credit_analysis.results(inp, a),
         "input_diagnostics": credit_analysis.input_diagnostics(a)[0],
         "regression_sensitivity": credit_analysis.regression_sensitivity(inp, credit_mc.load_model(a)),
-        "overnight": load_items(),
+        "regression_sensitivity_by_beta": {credit_passthrough.key(b): credit_analysis.regression_sensitivity(inp, credit_mc.load_model(a, beta=b))
+                                           for b in credit_mc.passthrough_values(a, "credit_passthrough_report")},
+        "passthrough_regression": passthrough.results(a),
+        "passthrough": credit_passthrough.results(inp, table, a),
+        "debt_currency": credit.debt_currency(a),
+        "overnight": zero_hit_bounds(load_items(), a.num("zero_hit_bound_k")),
     }
 
 
@@ -89,6 +94,14 @@ def write_outputs(out):
     write_csv([{"fit": k, "n": reg[k]["n"], "r2": reg[k]["r2"], **c} for k in ("uncapped", "capped")
                for c in reg[k]["coefficients"]], "credit_regression_sensitivity.csv")
     write_csv([flat_mc({"commodity": k, **v}) for k, v in out["input_diagnostics"].items()], "credit_input_diagnostics.csv")
+    pt = out["passthrough"]
+    write_csv([{"beta": r["beta"], **{k: v for k, v in row.items() if k != "n"}} for r in pt["surface_high"] for row in r["rows"]],
+              "credit_passthrough_surface.csv")
+    write_csv([{"beta": b, "threshold": k, "limit": lim, **f} for b, blk in pt["by_beta"].items() for k, lims in blk["frontier"].items()
+               for lim, f in lims.items()], "credit_passthrough_frontier.csv")
+    segs = out["passthrough_regression"]["segments"]
+    write_csv([{"segment": seg, "spec": spec, "quarters": " ".join(v["quarters"]), **v[spec]}
+               for seg, v in segs.items() for spec in ("price_x_volume", "price_only")], "credit_passthrough_regression.csv")
     with open(RES / "credit.json", "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(clean(out), indent=2, sort_keys=True) + "\n")
 
@@ -111,7 +124,7 @@ def main():
     out = build()
     write_outputs(out)
     credit_xlsx.build(RES / "maaden_credit_model.xlsx", credit.load_inputs(), out["breakeven"],
-                      out["funding_gap"]["breakeven"], out["stochastic"]["capex_grid"], out["overnight"])
+                      out["funding_gap"]["breakeven"], out["stochastic"]["capex_grid"], out["overnight"], out["passthrough"])
     inp = credit.load_inputs()
     breakeven_chart(inp, out["breakeven"])
     mc = out["stochastic"]
@@ -124,6 +137,17 @@ def main():
                      RES / "figures" / "credit_returns_qq.png")
     plots.credit_mc_curve(mc["breach_curve"]["rows"], mc["breach_curve"]["label"], sorted(inp["thresholds"].values()),
                           RES / "figures" / "credit_mc_breach_curve.png")
+    plots.passthrough_breach(out["passthrough"], inp["capex_guidance"], RES / "figures" / "credit_passthrough.png")
+    fr = []
+    for b in out["passthrough"]["report"]:
+        q = out["overnight"].get("q12_optimize" if b == 1.0 else f"q12_optimize__beta{b:.2f}")
+        for r in (q or {}).get("frontier", []):
+            if r["trigger"] is None and r["swap"] == 0 and r["hedge"] in (0.0, 0.75):
+                for lim in out["passthrough"]["limits"]:
+                    fr.append({"beta": b, "policy": "no policy" if r["hedge"] == 0 else "75% collar", "limit": lim, "s": r[f"gbm_{lim}"]})
+    if fr:
+        plots.frontier_by_passthrough(fr, out["passthrough"]["limits"], inp["capex_guidance"], RES / "figures" / "credit_frontier_by_passthrough.png")
+    plots.passthrough_regression(out["passthrough_regression"], out["passthrough"]["grid"], RES / "figures" / "credit_passthrough_regression.png")
     print(f"wrote {RES / 'credit.json'} and credit tables")
     return out
 

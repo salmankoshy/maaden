@@ -39,6 +39,19 @@ rep = [v("al_cost_per_t_usd", p) for p in q]
 checks.append((f"Al unit cost H1-26 ~2,208 (reported {min(rep):.0f}-{max(rep):.0f})", c,
                abs(c - 2208) <= 2 and min(rep) - 5 <= c <= max(rep) + 5))
 
+# 4. Debt instruments (Note 35.11, USD m) sum to the stated total, and the total x peg to principal (SAR m)
+inst = A[(A.key == "debt_ccy_usd_m") & (A.period != "total")].value.astype(float).sum()
+tot = v("debt_ccy_usd_m", "total")
+principal = v("debt_principal_total", "31-Dec-25")
+checks.append(("Note 35.11 instruments sum to stated total (USD m, rounding 0.05)", inst - tot, abs(inst - tot) <= 0.05))
+checks.append(("Note 35.11 total x peg = principal (SAR m, within 0.1)", tot * fx - principal, abs(tot * fx - principal) <= 0.1))
+
+# 5. Note 46.1.2 fixed + variable = principal; fixed - sukuk = SIDF (both fixed-rate)
+fixed, var = v("fixed_rate_borrowings", "31-Dec-25"), v("variable_rate_borrowings", "31-Dec-25")
+checks.append(("Note 46.1.2 fixed + variable = principal (SAR m)", fixed + var - principal, abs(fixed + var - principal) <= 0.05))
+gap = fixed - v("debt_ccy_usd_m", "sukuk") * fx - v("debt_ccy_usd_m", "sidf") * fx
+checks.append(("fixed-rate = sukuk + SIDF (SAR m, within 0.1)", gap, abs(gap) <= 0.1))
+
 # informational
 print("  segment sum minus group (corporate gap, SAR m):")
 for p in ("Q2-26", "Q1-26", "Q4-25", "Q3-25", "Q2-25", "FY25"):

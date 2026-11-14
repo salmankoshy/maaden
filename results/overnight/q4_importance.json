@@ -32,6 +32,7 @@
     "variance_reduction_factor": 7.522167572097693,
     "x": 5.0
   },
+  "passthrough_beta": 1.0,
   "rows_x3": [
     {
       "abs_gap": 8.818430021778623e-05,

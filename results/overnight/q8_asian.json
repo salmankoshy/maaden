@@ -23,6 +23,7 @@
   "cv_se_ratio_put": 24.139906928752257,
   "euro_call_ratio": 1.1227217860137126,
   "months": 12,
+  "passthrough_beta": 1.0,
   "pnl": [
     {
       "floor_gain_per_year": {

@@ -16,27 +16,42 @@ SEGMENTS = [("al_ebitda", "al_production_kmt", "al_realized_usd_t", "aluminum"),
 COMMODITIES = [s[3] for s in SEGMENTS]
 
 
-def load_model(a=None, price_df=None):
-    """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor."""
+def passthrough_values(a, key):
+    return [float(v) for v in a.list(key)]
+
+
+def load_model(a=None, price_df=None, beta=None, p0=None):
+    """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor.
+    beta: pass-through, the share of a revenue move that reaches segment EBITDA. Scalar or one per segment.
+    1.0 = costs fixed (the stress end). Default: credit_passthrough_legacy.
+    p0: optional start prices (USD per unit, one per commodity) for the start-price sensitivity; segment EBITDA
+    is moved by the same beta x revenue slope so the start state is consistent."""
     a = a or Assumptions()
+    if beta is None:
+        beta = a.num("credit_passthrough_legacy")
     px = load_prices() if price_df is None else price_df
     window = px.loc[a.str("price_fit_start"):a.str("price_anchor_date"), COMMODITIES]
     dt = 1 / a.num("months_per_year")
     sigma = np.array([prices.fit_gbm(window[c].values, dt)[1] for c in COMMODITIES])
     corr = np.corrcoef(np.diff(np.log(window.values), axis=0), rowvar=False)
     fx = a.num("fx_sar_per_usd", "peg")
-    p0, sens, seg, q_fx = [], [], [], []
+    fy_p0, rev, seg, q_fx = [], [], [], []
     for ebitda_key, q_key, realized_key, col in SEGMENTS:
         pink = mean_price(px, credit.FY, col)
         row = a.row(q_key, credit.FY)
         q = float(row.value) * UNIT_TO_BASE[row.unit]
-        p0.append(pink)
+        fy_p0.append(pink)
         seg.append(a.sar_m(ebitda_key, credit.FY))
-        # SAR m of EBITDA per USD of Pink Sheet price: Q x FX x b x USD-to-USD-m
-        sens.append(q * fx * (a.num(realized_key, credit.FY) / pink) * USD_TO_USD_M)
+        # SAR m of revenue per USD of Pink Sheet price: Q x FX x b x USD-to-USD-m
+        rev.append(q * fx * (a.num(realized_key, credit.FY) / pink) * USD_TO_USD_M)
         q_fx.append(q * fx * USD_TO_USD_M)  # SAR m per USD of price with no basis: quantity for a hedge on the Pink Sheet price
-    return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": np.array(p0),
-            "sens": np.array(sens), "q_fx": np.array(q_fx), "seg_ebitda": np.array(seg),
+    beta = np.broadcast_to(np.asarray(beta, dtype=float), (len(SEGMENTS),)).copy()
+    rev, fy_p0, seg = np.array(rev), np.array(fy_p0), np.array(seg)
+    sens = beta * rev
+    start = fy_p0 if p0 is None else np.asarray(p0, dtype=float)
+    seg = seg + sens * (start - fy_p0)
+    return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": start, "p0_fy25": fy_p0,
+            "beta": beta, "rev_sens": rev, "sens": sens, "q_fx": np.array(q_fx), "seg_ebitda": seg,
             "corporate": a.sar_m("corporate_ebitda", credit.FY),
             "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
             "z": a.num("credit_mc_ci_z"), "ebitda_pct": [float(q) for q in a.list("credit_mc_ebitda_percentiles")],
@@ -63,7 +78,8 @@ def simulate_prices(Z, model, sigma=None):
 
 
 def group_ebitda(P, model):
-    """Segment EBITDA = FY25 + sensitivity x (P - P0), costs fixed; group = sum - corporate gap. Not floored."""
+    """Segment EBITDA = FY25 + beta x revenue slope x (P - P0); group = sum - corporate gap. Not floored.
+    beta = 1 is costs fixed: the whole revenue move reaches EBITDA."""
     return (model["seg_ebitda"] + model["sens"] * (P - model["p0"])).sum(axis=2) - model["corporate"]
 
 
@@ -72,6 +88,12 @@ def make_paths(inp, model, n_paths=None, seed=None, antithetic=True, sigma=None)
     n = model["n_paths"] if n_paths is None else n_paths
     Z = make_draws(n, len(inp["years"]), len(COMMODITIES), model["seed"] if seed is None else seed, antithetic)
     return Z, group_ebitda(simulate_prices(Z, model, sigma), model)
+
+
+def make_draws_for(inp, model, n_paths=None, seed=None, antithetic=True):
+    """The pre-drawn shocks make_paths would use, without building EBITDA (shared across beta for CRN)."""
+    n = model["n_paths"] if n_paths is None else n_paths
+    return make_draws(n, len(inp["years"]), len(COMMODITIES), model["seed"] if seed is None else seed, antithetic)
 
 
 def leverage_paths(E, capex, inp):

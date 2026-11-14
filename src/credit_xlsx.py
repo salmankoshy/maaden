@@ -15,7 +15,7 @@ NUM, TIMES, PCT = "#,##0.00;(#,##0.00);-", '0.000"x"', "0.0%"
 INPUT_ROWS = [("group_ebitda", FY), ("total_borrowings", BS), ("lease_liabilities", BS),
               ("cash_and_equivalents", BS), ("time_deposits", BS), ("undrawn_facilities", BS),
               ("interest_expense_borrowings", FY), ("finance_cost", FY), ("debt_principal_total", BS),
-              ("sukuk_fixed_principal", BS), ("effective_interest_rate", FY), ("tau_eff", FY), ("da_total", FY),
+              ("sukuk_fixed_principal", BS), ("fixed_rate_borrowings", BS), ("effective_interest_rate", FY), ("tau_eff", FY), ("da_total", FY),
               ("dividends_to_nci_fy25", FY), ("capex_guidance_2026", "FY26"), ("credit_rate_shock_bp", "")]
 INPUT_ROWS += [("debt_maturity_principal", y) for y in MATURITY_YEARS]
 INPUT_ROWS += [("credit_ebitda_multiplier", k) for k in MULTIPLIERS]
@@ -91,8 +91,8 @@ def _metrics_sheet(wb, x):
         ("interest_cover_finance_cost", f"={e}/{x[('finance_cost', FY)]}", "x", TIMES, "EBITDA / total finance cost"),
         ("liquidity", f"={cash}+{td}+{x[('undrawn_facilities', BS)]}", "SAR m", NUM,
          "Cash + time deposits + undrawn facilities"),
-        ("floating_share", f"=1-{x[('sukuk_fixed_principal', BS)]}/{principal}", "ratio", PCT,
-         "1 - fixed sukuk principal / total principal"),
+        ("floating_share", f"=1-{x[('fixed_rate_borrowings', BS)]}/{principal}", "ratio", PCT,
+         "1 - fixed-rate borrowings (sukuk + SIDF, Note 46.1.2) / total principal"),
         ("rate_shock_cost", f"=B12*{principal}*{x[('credit_rate_shock_bp', '')]}/{BP_PER_UNIT:.0f}", "SAR m", NUM,
          "Floating share x principal x rate shock"),
     ]
@@ -204,7 +204,7 @@ def _funding_sheet(wb, inp, funding, mc_rows):
     _widths(ws, [34, 17, 15, 14, 16, 14])
 
 
-VALUES_NOTE = "Values from Python (results/overnight/*.json), not live formulas. Capex is held flat over 2026-2030 (assumption)."
+VALUES_NOTE = "Values from Python (results/overnight/*.json), not live formulas. Capex is a constant annual amount over 2026-2030 on a grid, not a forecast."
 INFEASIBLE = "infeasible"
 
 
@@ -227,9 +227,10 @@ def _policies_sheet(wb, items):
     rows = [[r["capex"], r["ratio"], r["p"], r["diff"], r["lo"], r["hi"]] for r in q7 if r["ratio"] > 0 and r["capex"] in caps]
     nxt = _table(ws, 4, "Q7 aluminium zero-cost collar (Black-76), GBM prices", ["Capex (SAR m)", "Hedge ratio", "P breach", "Change", "CI low", "CI high"],
                  rows, ["#,##0", PCT, PCT, PCT, PCT, PCT])
-    q9 = [r for r in items["q9_deferral"]["rows"] if r["roic"] == 0.1]
+    roic = Assumptions().num("on_opt_roic")
+    q9 = [r for r in items["q9_deferral"]["rows"] if r["roic"] == roic]
     rows = [[r["capex"], r["trigger"], r["defer"], r["p"], r["diff"], r["lo"], r["hi"], r["ebitda_forgone_per_year"]["mean"], r["mean_backlog_2030"]] for r in q9]
-    nxt = _table(ws, nxt, "Q9 capex deferral, ROIC on deferred capex 10% (analyst grid, not a forecast)",
+    nxt = _table(ws, nxt, f"Q9 capex deferral, ROIC on deferred capex {roic:.0%} (analyst grid, not a forecast)",
                  ["Capex (SAR m)", "Trigger (x)", "Deferred share", "P breach", "Change", "CI low", "CI high", "EBITDA forgone (SAR m/yr)", "Backlog 2030 (SAR m)"],
                  rows, ["#,##0", '0.00"x"', PCT, PCT, PCT, PCT, PCT, NUM, "#,##0"])
     q11 = items["q11_rates"]
@@ -264,7 +265,34 @@ def _frontier_sheet(wb, items):
     _widths(ws, [46] + [17] * (2 * len(lims)) + [18, 12, 12])
 
 
-def build(path, inp, table, funding, mc_rows, overnight=None):
+def _passthrough_sheet(wb, pt, items):
+    """Pass-through axis: zero-capex breach and frontiers at each reported beta (values, not formulas)."""
+    ws = wb.create_sheet("Pass-through")
+    _cell(ws, "A1", "Values from Python (results/credit.json passthrough, overnight q12), not live formulas.", bold=True)
+    _cell(ws, "A2", "Pass-through = share of a price move that reaches segment EBITDA; 1.00 = costs fixed (stress). Same draws at every value.")
+    lims = pt["limits"]
+    rows = []
+    for b, blk in pt["by_beta"].items():
+        z = blk["zero_capex"]
+        rows.append([float(b), z["high"]["p"], z["high"]["lo"], z["high"]["hi"], z["low"]["p"], z["low"]["hi"]]
+                    + [blk["frontier"]["high"][str(lim)]["s_star_ucb"] if blk["frontier"]["high"][str(lim)]["s_star_ucb"] is not None else "infeasible" for lim in lims])
+    nxt = _table(ws, 4, f"Tier 2 ({pt['n_paths']:,} paths): zero-capex breach and capex frontier on the grid",
+                 ["Pass-through", f"P breach {pt['threshold_high']:g}x", "CI low", "CI high", "P breach 2.5x", "CI high"] + [f"s* at {lim:.0%} (SAR m)" for lim in lims],
+                 rows, ['0.00', PCT, PCT, PCT, PCT, PCT] + ["#,##0"] * len(lims))
+    rows = []
+    for b in pt["by_beta"]:
+        q = items.get("q12_optimize" if float(b) == 1.0 else f"q12_optimize__beta{b}")
+        if q is None:
+            continue
+        for r in q["frontier"]:
+            if r["trigger"] is None and r["swap"] == 0:
+                rows.append([float(b), r["config"]] + [r[f"gbm_{lim}"] if r[f"gbm_{lim}"] is not None else "infeasible" for lim in lims])
+    _table(ws, nxt, "Q12 frontier (Vasicek rates, bisection), hedge only",
+           ["Pass-through", "Policy"] + [f"s* at {lim:.0%} (SAR m)" for lim in lims], rows, ['0.00', None] + ["#,##0"] * len(lims))
+    _widths(ws, [14, 34, 14, 12, 14, 12, 18, 18])
+
+
+def build(path, inp, table, funding, mc_rows, overnight=None, passthrough=None):
     """overnight: results/overnight items. When given, the Policies and Frontier sheets are added after the formula sheets."""
     wb = Workbook()
     x = _inputs_sheet(wb, Assumptions())
@@ -276,6 +304,8 @@ def build(path, inp, table, funding, mc_rows, overnight=None):
     if overnight:
         _policies_sheet(wb, overnight)
         _frontier_sheet(wb, overnight)
+    if passthrough:
+        _passthrough_sheet(wb, passthrough, overnight or {})
     wb.calculation.fullCalcOnLoad = True
     _save_deterministic(wb, path, Assumptions().str("price_anchor_date"))
 

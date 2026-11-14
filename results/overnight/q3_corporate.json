@@ -3,6 +3,7 @@
   "annual_gap_sd": 481.44303024973743,
   "annual_mean_implied": 1490.4,
   "fixed_gap": 1440.0,
+  "passthrough_beta": 1.0,
   "quarterly_gaps": [
     149.0,
     270.0,

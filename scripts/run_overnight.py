@@ -17,11 +17,17 @@ RES = out_root()
 FIG = RES / "figures"
 TAB = RES / "tables"
 FIG.mkdir(parents=True, exist_ok=True)
+BETA = None   # pass-through for the current pass; None = credit_passthrough_legacy (legacy keys, no suffix)
+SUFFIX = ""   # appended to item names for non-legacy beta passes, e.g. "__beta0.50"
+
+
+def save(name, data):
+    save_item(name + SUFFIX, {**data, "passthrough_beta": BETA_USED})
 
 
 def ctx():
     a = Assumptions()
-    inp, model = credit.load_inputs(a), credit_mc.load_model(a)
+    inp, model = credit.load_inputs(a), credit_mc.load_model(a, beta=BETA)
     grid = credit_mc._grid(a, "on_capex_low", "on_capex_high", "on_capex_step")
     return a, inp, model, grid
 
@@ -39,11 +45,11 @@ def q2_tail():
           "seed": model["seed"], "x_stress": inp["thresholds"]["high"], "tol": a.num("on_tail_tol"), "xs": xs}
     rows = [tail.capex_row(E, c, inp, st) for c in grid]
     closed = tail.reverse_stress_year1_closed_form(inp["ebitda"], inp, inp["thresholds"]["high"])
-    save_item("q2_tail", {"x_grid": xs, "q": st["q"], "cap_x": st["cap"], "n_paths": model["n_paths"], "rows": rows,
+    save("q2_tail", {"x_grid": xs, "q": st["q"], "cap_x": st["cap"], "n_paths": model["n_paths"], "rows": rows,
                           "reverse_stress_zero_capex_closed_form": closed})
     table([{k: v for k, v in r.items() if k != "breach_curve"} for r in rows], "q2_tail_metrics.csv")
     table([{"capex": r["capex"], **{f"x{x:.2f}": p for x, p in zip(xs, r["breach_curve"])}} for r in rows], "q2_breach_surface.csv")
-    op.tail_figure(rows, xs, inp["capex_guidance"], FIG / "q2_tail.png")
+    op.tail_figure(rows, xs, inp["capex_guidance"], FIG / "q2_tail.png", [float(v) for v in a.list("on_tail_figure_capex")])
 
 
 def q3_corporate():
@@ -61,7 +67,7 @@ def q3_corporate():
         alt = (credit.waterfall(E_alt, c, inp)["L"] > x).any(axis=1)
         rows.append({"capex": float(c), "p_fixed": float(base.mean()), "p_resampled": float(alt.mean()),
                      **{f"diff_{k}": v for k, v in credit_mc.pair_diff_ci(alt, base, z).items()}})
-    save_item("q3_corporate", {"quarters": quarters, "quarterly_gaps": q, "fixed_gap": model["corporate"],
+    save("q3_corporate", {"quarters": quarters, "quarterly_gaps": q, "fixed_gap": model["corporate"],
                                "annual_mean_implied": q.mean() * a.num("on_quarters_per_year"),
                                "annual_gap_mean": gaps.mean(), "annual_gap_sd": gaps.std(), "threshold": x, "rows": rows})
     table(rows, "q3_corporate.csv")
@@ -72,10 +78,11 @@ def q4_importance():
     a, inp, model, grid = ctx()
     pilot, n, z, seed = int(a.num("on_is_pilot_n")), int(a.num("on_is_n")), model["z"], model["seed"]
     x, alt = inp["thresholds"]["high"], a.num("on_is_x_alt")
-    rows = [importance.compare(c, inp, model, x, pilot, n, seed, z) for c in grid if c <= a.num("on_is_capex_high")]
-    conforming = importance.compare(0.0, inp, model, alt, pilot, n, seed, z)
-    meets = [r["capex"] for r in rows if r["crude"]["hi"] < 0.05]
-    save_item("q4_importance", {"rows_x3": rows, "conforming_case_x5_capex0": conforming,
+    ce = (a.num("on_is_ce_rho"), a.num("on_is_ce_max_iter"))
+    rows = [importance.compare(c, inp, model, x, pilot, n, seed, z, *ce) for c in grid if c <= a.num("on_is_capex_high")]
+    conforming = importance.compare(0.0, inp, model, alt, pilot, n, seed, z, *ce)
+    meets = [r["capex"] for r in rows if r["crude"]["hi"] < a.num("on_opt_limit")]
+    save("q4_importance", {"rows_x3": rows, "conforming_case_x5_capex0": conforming,
                                 "capex_points_with_crude_below_5pct_at_x3": meets})
     table([{"capex": r["capex"], "x": r["x"], "p_is": r["is"]["p"], "se_is": r["is"]["se"], "p_crude": r["crude"]["p"],
             "se_crude": r["crude"]["se"], "se_ratio": r["se_ratio_crude_over_is"],
@@ -108,12 +115,12 @@ def q5_ou():
         rows.append(row)
     xs = model["curve_x"]
     curve = {}
-    for c in (10000.0, inp["capex_guidance"], 20000.0):
+    for c in (float(v) for v in a.list("on_curve_capex_points")):
         curve[str(c)] = {"gbm": [float((credit.waterfall(E_gbm, c, inp)["L"].max(axis=1) > v).mean()) for v in xs]}
         for spec in ("c", "hat"):
             curve[str(c)][f"ou_{spec}"] = [float((credit.waterfall(Es[spec], c, inp)["L"].max(axis=1) > v).mean()) for v in xs]
-    pct = {k: np.percentile(E, [5, 50, 95], axis=0)[:, -1].tolist() for k, E in (("gbm", E_gbm), ("ou_c", Es["c"]), ("ou_hat", Es["hat"]))}
-    save_item("q5_ou", {"threshold": x, "fit": specs, "half_life_bootstrap_months_kendall": boot, "rows": rows, "x_grid": xs,
+    pct = {k: np.percentile(E, model["ebitda_pct"], axis=0)[:, -1].tolist() for k, E in (("gbm", E_gbm), ("ou_c", Es["c"]), ("ou_hat", Es["hat"]))}
+    save("q5_ou", {"threshold": x, "fit": specs, "half_life_bootstrap_months_kendall": boot, "rows": rows, "x_grid": xs,
                         "breach_curves": curve, "ebitda_2030_p5_p50_p95": pct,
                         "cpi_note": "Oct-2025 log-interpolated; fit window ends Sep-2026 (last CPI)"})
     table([{"capex": r["capex"], "p_gbm": r["p_gbm"]["p"], "p_ou_kendall": r["p_ou_c"]["p"], "p_ou_raw_phi": r["p_ou_hat"]["p"],
@@ -156,7 +163,7 @@ def q6_backtest():
         hit = lambda lo, hi: float(((act >= np.array(lo)) & (act <= np.array(hi))).mean())
         fans[c] = {**f, "actual": act.tolist(), "dates": [str(d)[:7] for d in fut.index.values],
                    "share_months_inside_gbm": hit(f["gbm_lo"], f["gbm_hi"]), "share_months_inside_ou": hit(f["ou_lo"], f["ou_hi"])}
-    save_item("q6_backtest", {"target_coverage": high - low, "window_months": window, "horizon_months": h, "rolling": overall,
+    save("q6_backtest", {"target_coverage": high - low, "window_months": window, "horizon_months": h, "rolling": overall,
                               "fit_on_pre_2020": fans, "newey_west_lags": h - 1})
     table(rows, "q6_coverage.csv")
     op.backtest_figures(overall, fans, high - low, FIG / "q6_coverage.png", FIG / "q6_2020_22.png")
@@ -179,7 +186,7 @@ def q7_collar():
         cash = collar.hedge_cash(P, model, st["floor_ratio"], st["call_ratio"], 1.0)
         put, call = collar.legs(P, model, st["floor_ratio"], st["call_ratio"])
         out[name] = {"rows": collar.evaluate(E, cash, ratios, grid, inp, x, z), "pnl": collar.pnl_summary(cash, put, call, ratios, z)}
-    save_item("q7_collar", out)
+    save("q7_collar", out)
     table(out["gbm"]["rows"], "q7_collar_gbm.csv")
     table(out["ou_raw"]["rows"], "q7_collar_ou.csv")
     op.collar_figure(out, inp["capex_guidance"], "European collar", "q7", FIG / "q7_collar.png")
@@ -220,7 +227,7 @@ def q8_asian():
         f_e = (credit.waterfall(E + row["ratio"] * cash_e, row["capex"], inp)["L"] > x).any(axis=1)
         row.update({f"vs_euro_{k}": v for k, v in credit_mc.pair_diff_ci(f_a, f_e, zc).items()})
     pnl = collar.pnl_summary(cash_a, model["q_fx"][i] * np.maximum(floor * F - A, 0), model["q_fx"][i] * np.maximum(A - ratio_c * F, 0), ratios, zc)
-    save_item("q8_asian", {"spot": spot, "sigma": sigma, "r": r, "months": m, "K_put": floor * spot, "K_call": k_c, "call_ratio": ratio_c,
+    save("q8_asian", {"spot": spot, "sigma": sigma, "r": r, "months": m, "K_put": floor * spot, "K_call": k_c, "call_ratio": ratio_c,
                            "euro_call_ratio": euro["call_ratio"], "put": put, "call": call, "bounds": bounds,
                            "premium_gap": call["cv"] - put["cv"], "premium_gap_se": float(np.hypot(call["cv_se"], put["cv_se"])),
                            "cv_se_ratio_put": put["plain_se"] / put["cv_se"], "cv_se_ratio_call": call["plain_se"] / call["cv_se"],
@@ -253,7 +260,7 @@ def q9_deferral():
                                  "ebitda_forgone_per_year": credit_mc.pair_ci_mean(forgone, z),
                                  "mean_backlog_2030": float(sim["backlog"][:, -1].mean()),
                                  "share_paths_backlog_2030": float((sim["backlog"][:, -1] > 0).mean())})
-    save_item("q9_deferral", {"threshold": x, "lag_years": lag, "rows": rows,
+    save("q9_deferral", {"threshold": x, "lag_years": lag, "rows": rows,
                               "caveat": "Backlog unspent at 2030 flatters 2030 debt; the mean is reported per row."})
     table([{k: (v if not isinstance(v, dict) else v["mean"]) for k, v in r.items()} for r in rows], "q9_deferral.csv")
     op.deferral_figure(rows, inp["capex_guidance"], x, FIG / "q9_deferral.png")
@@ -284,7 +291,7 @@ def q10_disruption():
                         flags = (credit.waterfall(E - lost, c, inp)["L"] > x).any(axis=1)
                         rows.append({"capex": float(c), "lambda": lam, "mean_months": m, "law": law, "haircut": h, "p": float(flags.mean()),
                                      **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean())})
-    save_item("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "citations": "historical event citations TODO (Salman)",
+    save("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "citations": "inputs/disruption_events.csv (Tanker War 1981-88, Red Sea 2023-25, Hormuz 2026); events justify ranges, not a fitted frequency",
                                  "basis": "Revenue lost at realized price, costs fixed. Grid is scenario, not a calibrated frequency."})
     table(rows, "q10_disruption.csv")
     op.disruption_figure(rows, inp["capex_guidance"], x, FIG / "q10_disruption.png")
@@ -331,9 +338,11 @@ def q11_rates():
             rows.append({"capex": float(c), "swap_share": h, "p": float(flags.mean()), "p_constant_rate": float(base_flags.mean()),
                          "vs_constant": credit_mc.pair_diff_ci(flags, base_flags, z), "vs_unswapped": credit_mc.pair_diff_ci(flags, float_flags, z),
                          "extra_interest_per_year": credit_mc.pair_ci_mean(extra, z)})
-    save_item("q11_rates", {"threshold": x, "sofr_fit": w["fit"], "dff_fit_same_window": dff_fit, "x0": w["x0"], "s0_fy25": w["s0"], "floating_share": w["floating"],
+    dc = credit.debt_currency(a)
+    save("q11_rates", {"threshold": x, "sofr_fit": w["fit"], "dff_fit_same_window": dff_fit, "x0": w["x0"], "s0_fy25": w["s0"], "floating_share": w["floating"],
                             "swap_rate_5y": w["K"], "share_paths_negative_rate": w["share_below_zero"], "rows": rows,
-                            "proxy_flag": "Ma'aden debt is mostly SAR (SAIBOR); SOFR is a proxy. SAR is pegged, so the two move together, but the spread is not modeled.",
+                            "debt_currency": dc,
+                            "proxy_flag": f"Floating debt is about {100 * dc['sar_share_floating']:.0f}% SAR (SAIBOR) and {100 * dc['usd_share_floating']:.0f}% USD (SOFR) by Note 35.11 drawdowns (sukuk and SIDF fixed, Note 46.1.2); the whole floating share is driven by SOFR. The SAR peg ties SAMA policy rates to the Fed, so the common factor is captured; the SAIBOR-SOFR spread is not modeled (no public SAIBOR history in the repo).",
                             "history": f"SOFR {start} to {end}, above 5 years, so DFF is a comparison and not a replacement."})
     table([{"capex": r["capex"], "swap_share": r["swap_share"], "p": r["p"], "p_constant_rate": r["p_constant_rate"], "vs_constant": r["vs_constant"]["diff"],
             "vs_constant_lo": r["vs_constant"]["lo"], "vs_constant_hi": r["vs_constant"]["hi"], "vs_unswapped": r["vs_unswapped"]["diff"], "vs_unswapped_lo": r["vs_unswapped"]["lo"],
@@ -413,7 +422,7 @@ def q12_optimize():
     p0_rows = [{"config": optimize.label(cfg), **credit_mc.pair_ci(policy_sim.breach(optimize.run(fresh, cfg, lo, inp, roic, lag), x), zc)} for cfg in cfgs]
     edge = []
     del fresh, doubled, worlds
-    for run in range(int(a.num("on_opt_edge_runs"))):
+    for run in range(int(a.num("on_opt_edge_runs")) if not SUFFIX else 0):  # 1M-path check at the legacy beta only
         seed = model["seed"] + 4000 + run
         _, E = credit_mc.make_paths(inp, model, n_paths=int(a.num("on_opt_edge_n_paths")), seed=seed)
         rw = rate_world(a, inp, model, len(E), [seed, 12])
@@ -428,7 +437,7 @@ def q12_optimize():
             sig[i - 1] = 0.0
         _, E = credit_mc.make_paths(inp, model, n_paths=n, seed=main_seed, sigma=sig)
         attribution["all_volatile" if name == "none" else f"{name}_sigma_zero"] = credit_mc.pair_ci((credit.waterfall(E, lo, inp)["L"] > x).any(axis=1), zc)
-    save_item("q12_optimize", {"rule": "s* = max capex with UCB95[p_hat(s)] <= p_max (plan section 4); feasibility in selection uses the same UCB",
+    save("q12_optimize", {"rule": "s* = max capex with UCB95[p_hat(s)] <= p_max (plan section 4); feasibility in selection uses the same UCB",
                                "zero_capex_no_policy_large_sample": edge, "zero_capex_breach_by_volatility_source": attribution, "threshold": x, "limit": a.num("on_opt_limit"), "limits_shown": limits, "alpha": alpha, "delta_pts": delta_pts, "n_paths": n, "roic": roic,
                                "configs": [{**c, "label": optimize.label(c)} for c in cfgs], "selection": selection, "frontier": front, "breach_at_zero_capex_fresh": p0_rows,
                                "formula_source": "Kim and Nelson (2001) standard formulas; not checked against L15, which is not in the repo.",
@@ -453,7 +462,7 @@ def q13_variance_reduction():
         rows.append(vr_summary.row("antithetic", f"P(max L > {x:g}x), capex {c:.0f}", n, iid(f_p), credit_mc.pair_ci(f_a, z)["se"], "fresh run, equal n"))
     st = collar.strikes(a, inp, model, model["p0"][credit_mc.COMMODITIES.index("aluminum")])
     P_a = credit_mc.simulate_prices(Z_a, model)
-    cash = collar.hedge_cash(P_a, model, st["floor_ratio"], st["call_ratio"], 0.5)
+    cash = collar.hedge_cash(P_a, model, st["floor_ratio"], st["call_ratio"], a.num("on_vr_collar_ratio"))
     for c in caps:
         lo, hi = breach(E_a, c), breach(E_a, c + a.num("on_capex_step"))
         indep = vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(breach(E_q, c + a.num("on_capex_step"))))
@@ -471,7 +480,7 @@ def q13_variance_reduction():
         rows.append(vr_summary.row("importance sampling", f"P(max L > 3x), capex {r['capex']:.0f}", r["n"], r["crude"]["se"], r["is"]["se"], "overnight.q4_importance.rows_x3"))
     cf = q4["conforming_case_x5_capex0"]
     rows.append(vr_summary.row("importance sampling", f"P(max L > {cf['x']:g}x), capex 0", cf["n"], cf["crude"]["se"], cf["is"]["se"], "overnight.q4_importance.conforming_case_x5_capex0"))
-    save_item("q13_variance_reduction", {"rows": rows, "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams."})
+    save("q13_variance_reduction", {"rows": rows, "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams."})
     table(rows, "q13_variance_reduction.csv")
     op.vr_figure(rows, FIG / "q13_variance_reduction.png")
 
@@ -482,10 +491,39 @@ ITEMS = [("q2_tail", q2_tail), ("q3_corporate", q3_corporate), ("q4_importance",
          ("q13_variance_reduction", q13_variance_reduction)]
 
 
+BETA_ITEMS = {"q2_tail", "q3_corporate", "q4_importance", "q5_ou", "q7_collar", "q9_deferral", "q10_disruption",
+              "q11_rates", "q12_optimize"}  # items whose numbers depend on pass-through; q6, q8, q13 run at the legacy beta only
+BETA_USED = None
+
+
+def _set_pass(beta, legacy):
+    global BETA, SUFFIX, FIG, TAB, BETA_USED
+    BETA, BETA_USED = beta, beta
+    SUFFIX = "" if beta == legacy else f"__beta{beta:.2f}"
+    sub = "" if not SUFFIX else f"beta_{beta:.2f}"
+    FIG = (RES / "figures" / sub) if sub else RES / "figures"
+    TAB = (RES / "tables" / sub) if sub else RES / "tables"
+    FIG.mkdir(parents=True, exist_ok=True)
+
+
 def main():
+    a = Assumptions()
+    legacy = a.num("credit_passthrough_legacy")
+    _set_pass(legacy, legacy)
+    only = set(sys.argv[sys.argv.index("--items") + 1].split(",")) if "--items" in sys.argv else None
     for name, fn in ITEMS:
-        print(f"overnight {name}")
-        fn()
+        if only is None or name in only:
+            print(f"overnight {name} beta {BETA:.2f}", flush=True)
+            fn()
+    for b in credit_mc.passthrough_values(a, "credit_passthrough_report"):
+        if b == legacy:
+            continue
+        _set_pass(b, legacy)
+        for name, fn in ITEMS:
+            if name in BETA_ITEMS and (only is None or name in only):
+                print(f"overnight {name} beta {BETA:.2f}", flush=True)
+                fn()
+    _set_pass(legacy, legacy)
 
 
 if __name__ == "__main__":

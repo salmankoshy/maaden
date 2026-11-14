@@ -26,12 +26,12 @@ def _capex_axis(ax, guidance=None):
         ax.axvline(guidance / 1e3, color=INK_2, ls=":", lw=1.2)
 
 
-def tail_figure(rows, xs, guidance, path):
+def tail_figure(rows, xs, guidance, path, picks):
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6), facecolor=SURFACE)
     ax = axes[0]
     _style(ax)
     by = {r["capex"]: r for r in rows}
-    picks = [0.0, 10000.0, guidance, max(by)]
+    picks = [c for c in picks if c in by]
     for i, c in enumerate(picks):
         ax.plot(xs, by[c]["breach_curve"], color=SERIES4[i], lw=2, label=f"Capex {c / 1e3:.1f}bn")
     ax.set_ylim(0, 1)
@@ -98,7 +98,7 @@ def importance_figure(rows, x, path):
     ax.legend(frameon=False, fontsize=9)
     ax = axes[1]
     _style(ax)
-    ax.plot(c, [r["se_ratio_crude_over_is"] for r in rows], "o-", color=SERIES4[0], lw=2, ms=8, mec=SURFACE, mew=2)
+    ax.plot(c, [np.nan if r["se_ratio_crude_over_is"] is None else r["se_ratio_crude_over_is"] for r in rows], "o-", color=SERIES4[0], lw=2, ms=8, mec=SURFACE, mew=2)
     ax.axhline(1, color=INK_2, lw=1)
     ax.set_ylim(bottom=0)
     _capex_axis(ax)
@@ -131,7 +131,7 @@ def ou_figure(rows, xs, curve, guidance, x, path):
     _pct(ax)
     ax.set_xlabel("Leverage level x", color=INK_2)
     ax.set_ylabel("P(max L > x)", color=INK_2)
-    ax.set_title(f"Breach curve, capex {guidance / 1e3:.1f}bn held flat (assumption)", loc="left", color=INK, fontsize=11)
+    ax.set_title(f"Breach curve, capex {guidance / 1e3:.1f}bn (grid point, not a forecast)", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
 
@@ -231,7 +231,7 @@ def deferral_figure(rows, guidance, x, path):
         ax.scatter([r["ebitda_forgone_per_year"]["mean"] for r in sub], [100 * r["diff"] for r in sub], s=42, color=SERIES4[i], edgecolor=SURFACE, label=f"ROIC {ro:.0%}")
     ax.set_xlabel("Expected EBITDA forgone, SAR m per year", color=INK_2)
     ax.set_ylabel("Change in breach probability, pts", color=INK_2)
-    ax.set_title(f"Trade-off across rules, capex {near / 1e3:.0f}bn held flat (assumption)", loc="left", color=INK, fontsize=11)
+    ax.set_title(f"Trade-off across rules, capex {near / 1e3:.0f}bn (grid point, not a forecast)", loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9)
     _finish(fig, path)
 

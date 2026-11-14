@@ -1,5 +1,6 @@
 {
   "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams.",
+  "passthrough_beta": 1.0,
   "rows": [
     {
       "estimand": "P(max L > 3x), capex 0",
