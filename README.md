@@ -49,7 +49,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 | x0.9 | 13,528 | 14,855 | 2030 | 14,571 |
 | x0.8 | 11,416 | 12,596 | 2030 | 12,325 |
 
-At capex of 15,500 a year and flat EBITDA, leverage reaches 2.45x at end-2030.
+2026 capex guidance (SAR 15,500m) sits about 10% below the 3.0x breakeven of SAR 17,113m.
 
 **Rate sensitivity.** +100 bp on the floating share costs SAR 268.7m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,817. Applied to all debt it would be 16,755.
 
@@ -142,7 +142,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25 (H1-26 balance sheet not yet obtained).
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git db77a44)
+### Results (seed 42, git aae415d)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
@@ -176,3 +176,6 @@ python scripts/build_readme.py   # regenerates this file from the result files
 ```
 
 `run_all.py` never fetches data. Inputs are in `inputs/` (sourced, see `assumptions.csv`); modeling choices in `docs/decisions.md`.
+
+## AI assistance
+Built with Anthropic's Claude: Claude Code for code and tests, Claude chat for review and filing extraction. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md).

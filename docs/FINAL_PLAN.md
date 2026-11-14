@@ -49,14 +49,14 @@ Effort is agent working time. Total about 14-17 hours.
 - Risk: pip needs network. Fallback: run with the `maaden-credit` venv interpreter read-only and say so.
 
 ### A. Integrate (1.5 h)
-- [ ] `git cherry-pick` the 22 commits oldest first. After each, amend the message with the two trailer patterns removed (author and date preserved). No filter-branch, no reset.
+- [x] `git cherry-pick` the 22 commits oldest first. ~~After each, amend the message with the two trailer patterns removed.~~ **Changed (option a, 2026-11-13):** trailer removal was blocked by the auto-mode safety check, so messages are kept as-is; Salman strips trailers with a rebase after item I. Conflicts resolved with `git restore --theirs` for generated files and README; `.gitignore` merged by hand; `build_readme.py` auto-merged with main's changes intact.
 - Conflict rules:
   - `README.md`: take credit-core's, then restore main's guidance sentence and `## AI assistance`.
   - `build_readme.py`: keep main's `gap`/`gap_5` and AI block, add credit-core's sections.
   - `results/*.json`, `.xlsx`: take credit-core's; regenerated in item C anyway.
   - `.gitignore`: keep both `.claude/` and `docs/ai_transcripts/`.
-- [ ] One follow-up commit: purge the "held flat / 2.45x" forecast from `build_interview_qa.py`, `build_draft_report.py`, `slides_outline.md`.
-- Accept: 22 + 1 commits on `main..final`; `git log main..final | grep -c -i "co-authored-by\|claude-session"` = 0; `git diff credit-core final` shows only the listed main-side differences; `main`, `credit-core`, tags unchanged (hashes recorded before and after); 175 tests pass.
+- [x] One follow-up commit: purge the "held flat / 2.45x" forecast from `build_interview_qa.py`, `build_draft_report.py`, `slides_outline.md`.
+- Accept: 22 + 1 commits on `main..final` (plus the plan commit); trailer check deferred to Salman's rebase; `git diff credit-core final` shows only the listed main-side differences; `main`, `credit-core`, tags unchanged (hashes recorded before and after); 175 tests pass.
 - Deviation to note: pytest is run once at the end of the cherry-pick sequence, not 22 times. The picked commits were green on credit-core, and running tests dirties `results/` until item B.
 - New commits I author carry no Claude trailers, matching your instruction for `main..final`. The README AI-assistance section stays.
 

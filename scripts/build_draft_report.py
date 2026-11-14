@@ -115,7 +115,7 @@ With FY25 EBITDA of {n('base.ebitda', 'sar')} held flat, leverage reaches 3.0x b
 
 ## Primary results and impact
 
-1. Price risk dominates. At guidance capex held flat (assumption), P(max L > 3.0x) is {n.ci(f'{hl}.any_year')} under GBM. This is model output, not a real-world forecast. The 95th percentile of peak leverage rises from {n(f'{q2_0}.covenant_level_q95_max_L', 'x')} at zero capex to {n(f'{q2_16}.covenant_level_q95_max_L', 'x')} at 16bn.
+1. Price risk dominates. At a constant capex equal to 2026 guidance (one grid point, not a forecast), P(max L > 3.0x) is {n.ci(f'{hl}.any_year')} under GBM. This is model output, not a real-world forecast. The 95th percentile of peak leverage rises from {n(f'{q2_0}.covenant_level_q95_max_L', 'x')} at zero capex to {n(f'{q2_16}.covenant_level_q95_max_L', 'x')} at 16bn.
 2. The 5% limit is infeasible without a policy. At zero capex, two independent 1M-path runs give {n.ci(f'{edge}[0].constant_rate')} and {n.ci(f'{edge}[1].constant_rate')}, so the upper bound is above 5% and the no-policy frontier at 5% is {n(f'{f0}["gbm_0.05"]', 'sar')}. At a 10% limit it is {n(f'{f0}["gbm_0.1"]', 'sar')}. The zero-capex breach comes from DAP: with DAP volatility set to zero it is {n(f'{vol}.dap_sigma_zero.p', 'pct')}, against {n(f'{vol}.all_volatile.p', 'pct')} with all three volatile. Fixed costs and DAP volatility drive this number, which is a model-risk caveat and not only a balance-sheet fact.
 3. Policies move the frontier only a little. A 75% aluminium collar makes the 5% limit feasible up to {n(f'{fh}["gbm_0.05"]', 'sar')}. Adding 50% deferral above 2.0x gives {n(f'{fs}["gbm_0.05"]', 'sar')} at 5%, no gain, because at such low capex leverage rarely passes the trigger; at 10% it gives {n(f'{fs}["gbm_0.1"]', 'sar')} against {n(f'{fh}["gbm_0.1"]', 'sar')} for the collar alone. At guidance capex the 75% collar changes breach by {n.diff(q7)}; at zero capex the change is {n.diff(q7_0)}.
 4. Deferral helps more at high capex but costs EBITDA and pushes spend past 2030. Deferring 50% above 2.0x at 16bn (ROIC 10%) changes breach by {n.diff(q9)}, forgoes {n(f'{q9}.ebitda_forgone_per_year.mean', 'sar')} of EBITDA a year, and leaves a mean backlog of {n(f'{q9}.mean_backlog_2030', 'sar')} at 2030.
@@ -155,7 +155,7 @@ def slides(c):
     hl = n.find("stochastic.headline", threshold=3.0, capex=c["base"]["capex_guidance_2026"])
     support = [
         f"Leverage at 31-Dec-25 {n('metrics.leverage', 'x')}.",
-        f"P(max L > 3.0x) at guidance capex held flat (assumption) {n(f'{hl}.any_year.p', 'pct')}.",
+        f"P(max L > 3.0x) at a constant capex equal to 2026 guidance (grid point, not a forecast) {n(f'{hl}.any_year.p', 'pct')}.",
         f"1M-path zero-capex breach {n(f'{q12}.zero_capex_no_policy_large_sample[0].constant_rate.p', 'pct')}; with DAP sigma zero {n(f'{q12}.zero_capex_breach_by_volatility_source.dap_sigma_zero.p', 'pct')}.",
         "Frontier at 5% with a 75% collar " + n(fh + '["gbm_0.05"]', 'sar') + ".",
         "See overnight.q9_deferral rows by capex.",

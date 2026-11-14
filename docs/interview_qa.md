@@ -46,14 +46,14 @@ With EBITDA flat at FY25, Ma'aden can carry about SAR 17,113m of capex a year th
 
 ## 7. What happens at the 2026 guidance level?
 
-If SAR 15,500m were held flat for five years with flat EBITDA, leverage would reach 2.45x at end-2030, just under the 2.5x line and under 3.0x. The guidance is for 2026 only, so holding it flat is my assumption, not the company's plan.
+2026 capex guidance of SAR 15,500m sits about 10% below the 3.0x breakeven of SAR 17,113m. The guidance covers 2026 only, so I compare it with the breakeven rather than project it forward as if it were the plan.
 
-- Formula: waterfall at capex = guidance
-- Source: capex_guidance_2026 (FY26); waterfall rows
+- Formula: 1 - guidance / breakeven
+- Source: capex_guidance_2026 (FY26); breakeven (flat)
 
 ## 8. What if EBITDA comes in lower?
 
-A 10% lower EBITDA cuts the 3.0x breakeven to SAR 14,855m and a 20% lower EBITDA cuts it to SAR 12,596m. Both are below the SAR 15,500m guidance, so at those EBITDA levels flat guidance capex would breach the ceiling by 2030.
+A 10% lower EBITDA cuts the 3.0x breakeven to SAR 14,855m and a 20% lower EBITDA cuts it to SAR 12,596m. Both are below the SAR 15,500m 2026 guidance, so at those EBITDA levels spending at the guidance rate every year would breach the ceiling by 2030.
 
 - Formula: same bisection with EBITDA x multiplier
 - Source: credit_ebitda_multiplier (minus10, minus20); waterfall rows

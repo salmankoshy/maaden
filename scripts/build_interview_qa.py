@@ -13,7 +13,6 @@ def _core_items(c):
     flat, down10, down20 = be[("flat", high)], be[("minus10", high)], be[("minus20", high)]
     fg = {r["scenario"]: r for r in c["funding_gap"]["breakeven"]}
     wall = next(r for r in c["maturities"] if r["year"] == "2030")
-    last = c["waterfall_at_guidance"][-1]
     guide = b["capex_guidance_2026"]
     head = {(h["threshold"], h["capex_label"]): h for h in s["headline"]}
     h3 = head[(high, "2026 guidance")]
@@ -53,12 +52,12 @@ def _core_items(c):
          f"I call this the breakeven capex: the spending level where leverage just crosses the line.",
          f"bisection on capex for L_2030 > x, flat EBITDA", "waterfall rows; credit_threshold; credit_ebitda_multiplier (flat)"),
         ("What happens at the 2026 guidance level?",
-         f"If SAR {guide:,.0f}m were held flat for five years with flat EBITDA, leverage would reach {last['leverage']:.2f}x at end-2030, just under the {low}x line and under {high}x. "
-         f"The guidance is for 2026 only, so holding it flat is my assumption, not the company's plan.",
-         "waterfall at capex = guidance", "capex_guidance_2026 (FY26); waterfall rows"),
+         f"2026 capex guidance of SAR {guide:,.0f}m sits about {5 * round(20 * (1 - guide / flat['breakeven_capex'])):.0f}% below the {high}x breakeven of SAR {flat['breakeven_capex']:,.0f}m. "
+         f"The guidance covers 2026 only, so I compare it with the breakeven rather than project it forward as if it were the plan.",
+         "1 - guidance / breakeven", "capex_guidance_2026 (FY26); breakeven (flat)"),
         ("What if EBITDA comes in lower?",
          f"A 10% lower EBITDA cuts the {high}x breakeven to SAR {down10['breakeven_capex']:,.0f}m and a 20% lower EBITDA cuts it to SAR {down20['breakeven_capex']:,.0f}m. "
-         f"Both are below the SAR {guide:,.0f}m guidance, so at those EBITDA levels flat guidance capex would breach the ceiling by 2030.",
+         f"Both are below the SAR {guide:,.0f}m 2026 guidance, so at those EBITDA levels spending at the guidance rate every year would breach the ceiling by 2030.",
          "same bisection with EBITDA x multiplier", "credit_ebitda_multiplier (minus10, minus20); waterfall rows"),
         ("How comfortable is interest cover?",
          f"EBITDA covers interest on borrowings {m['interest_cover_borrowings']:.2f} times, or {m['interest_cover_finance_cost']:.2f} times on total finance cost, which includes other finance charges. "

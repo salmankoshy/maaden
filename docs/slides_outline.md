@@ -12,7 +12,7 @@ Eight slides, one claim and one figure each. Numbers carry their credit.json key
 
 - Claim: Deterministic breakevens look comfortable; price paths do not.
 - Figure: `results/figures/credit_mc_breach_vs_capex.png`
-- Support: P(max L > 3.0x) at guidance capex held flat (assumption) 56.57% [`stochastic.headline[2].any_year.p`].
+- Support: P(max L > 3.0x) at a constant capex equal to 2026 guidance (grid point, not a forecast) 56.57% [`stochastic.headline[2].any_year.p`].
 
 ## 3. Zero capex already sits at the 5% limit
 
