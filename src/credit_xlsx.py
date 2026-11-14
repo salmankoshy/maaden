@@ -277,4 +277,22 @@ def build(path, inp, table, funding, mc_rows, overnight=None):
         _policies_sheet(wb, overnight)
         _frontier_sheet(wb, overnight)
     wb.calculation.fullCalcOnLoad = True
-    wb.save(path)
+    _save_deterministic(wb, path, Assumptions().str("price_anchor_date"))
+
+
+def _save_deterministic(wb, path, stamp):
+    """Save with fixed document and zip-entry timestamps so reruns give identical bytes.
+    openpyxl's wb.save() stamps 'modified' with the wall clock, and zipfile stamps each entry."""
+    import datetime
+    import io
+    import zipfile
+    from openpyxl.writer.excel import ExcelWriter
+    t = datetime.datetime.fromisoformat(stamp)
+    wb.properties.created = wb.properties.modified = t
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        ExcelWriter(wb, z).write_data()
+    with zipfile.ZipFile(buf) as src, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            dst.writestr(zipfile.ZipInfo(info.filename, date_time=t.timetuple()[:6]), src.read(info.filename),
+                         compress_type=zipfile.ZIP_DEFLATED)

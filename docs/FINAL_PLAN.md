@@ -61,8 +61,8 @@ Effort is agent working time. Total about 14-17 hours.
 - New commits I author carry no Claude trailers, matching your instruction for `main..final`. The README AI-assistance section stays.
 
 ### B. Tests stop writing into the tree (1 h)
-- [ ] `run_all.py`, `run_credit.py`, `run_overnight.py` take `--out-dir` (default `results/`). `test_h` passes `tmp_path` twice and compares.
-- [ ] Fix the xlsx save timestamp to a constant from assumptions so repeated runs match on cell values.
+- [x] `run_all.py`, `run_credit.py`, `run_overnight.py` take `--out-dir` (default `results/`). `test_h` passes `tmp_path` twice and compares.
+- [x] Fix the xlsx save timestamp to a constant from assumptions (`price_anchor_date`) so repeated runs match on cell values.
 - Accept: `git status --porcelain` is empty after a full `pytest` on a clean tree; new test asserts this by hashing `results/` before and after.
 
 ### C. Pass-through axis and full re-run (4 h)

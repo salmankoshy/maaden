@@ -11,9 +11,10 @@ import pandas as pd  # noqa: E402
 
 from src import credit, credit_analysis, credit_mc, credit_xlsx, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
-from src.report_utils import clean, git_hash, load_items  # noqa: E402
+from src.report_utils import clean, git_hash, load_items, out_root, set_out_dir_from_argv  # noqa: E402
 
-RES = ROOT / "results"
+set_out_dir_from_argv(sys.argv)
+RES = out_root()
 
 
 def write_csv(rows, name):

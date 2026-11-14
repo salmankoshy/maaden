@@ -1,5 +1,6 @@
 """One command -> results/results.json, figures, and the credit core outputs. Never fetches data.
---full also recomputes the heavy overnight items in results/overnight/; without it their cached results are merged."""
+--full also recomputes the heavy overnight items in results/overnight/; without it their cached results are merged.
+--out-dir PATH writes every output under PATH instead of results/ (tests use a temp dir)."""
 import json
 import sys
 from pathlib import Path
@@ -7,8 +8,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.report_utils import clean, git_hash, out_root, set_out_dir_from_argv  # noqa: E402
+set_out_dir_from_argv(sys.argv)
+
 from src import analysis, plots, simulate  # noqa: E402
-from src.report_utils import clean, git_hash  # noqa: E402
 import run_credit  # noqa: E402
 
 
@@ -58,7 +61,7 @@ def main():
         "modes": modes,
         "backtest": simulate.backtest(m),
     }
-    res_dir = ROOT / "results"
+    res_dir = out_root()
     (res_dir / "figures").mkdir(parents=True, exist_ok=True)
     (res_dir / "results.json").write_text(json.dumps(clean(out), indent=2, sort_keys=True) + "\n",
                                           encoding="utf-8", newline="\n")

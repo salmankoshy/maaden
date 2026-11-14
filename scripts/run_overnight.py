@@ -10,11 +10,13 @@ import pandas as pd  # noqa: E402
 
 from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail, vr_summary  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
-from src.report_utils import load_items, save_item  # noqa: E402
+from src.report_utils import load_items, out_root, save_item, set_out_dir_from_argv  # noqa: E402
 
-RES = ROOT / "results"
+set_out_dir_from_argv(sys.argv)
+RES = out_root()
 FIG = RES / "figures"
 TAB = RES / "tables"
+FIG.mkdir(parents=True, exist_ok=True)
 
 
 def ctx():

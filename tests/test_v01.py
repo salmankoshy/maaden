@@ -68,11 +68,23 @@ def test_g_ltm_month12_is_sum_of_months(model):
     np.testing.assert_allclose(ltm[:, 0], model["hist"][1:].sum() + sim[:, 0])
 
 
-def test_h_run_all_is_reproducible():
-    path = ROOT / "results" / "results.json"
-    outs = []
-    for _ in range(2):
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "run_all.py")], check=True, cwd=ROOT,
-                       capture_output=True)
-        outs.append(json.loads(path.read_text()))
-    assert outs[0] == outs[1]
+def _tree_hashes(d):
+    import hashlib
+    return {p.relative_to(d).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(d.rglob("*")) if p.is_file()}
+
+
+def test_h_run_all_is_reproducible(tmp_path):
+    """run_all twice into temp dirs: identical bytes for every JSON, CSV and xlsx; the repo's results/ untouched."""
+    repo_before = _tree_hashes(ROOT / "results")
+    runs = []
+    for i in range(2):
+        out = tmp_path / f"run{i}"
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "run_all.py"), "--out-dir", str(out)],
+                       check=True, cwd=ROOT, capture_output=True)
+        runs.append(_tree_hashes(out))
+    assert _tree_hashes(ROOT / "results") == repo_before
+    data = [{k: v for k, v in r.items() if not k.endswith(".png")} for r in runs]
+    assert data[0] == data[1]
+    assert {"results.json", "credit.json", "maaden_credit_model.xlsx"} <= set(data[0])
+    assert json.loads((tmp_path / "run0" / "results.json").read_text())["seed"] == 42
