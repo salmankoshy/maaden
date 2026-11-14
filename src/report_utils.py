@@ -69,10 +69,11 @@ def load_items():
 
 def zero_hit_bounds(obj, k):
     """Rule-of-three upper bound on every proportion estimate with zero hits: where a dict has hits == 0, n > 0 and
-    hi == 0, set hi = k / n and flag it. A normal-approximation CI on zero hits is [0, 0], which claims certainty."""
+    hi == 0, set hi = k / (n / 2) and flag it: antithetic runs have n/2 independent pairs, and for the few iid streams this
+    is conservative. A normal-approximation CI on zero hits is [0, 0], which claims certainty."""
     if isinstance(obj, dict):
         if obj.get("hits") == 0 and obj.get("n") and obj.get("hi") == 0:
-            obj = {**obj, "hi": k / obj["n"], "zero_hit_bound": True}
+            obj = {**obj, "hi": k / (obj["n"] // 2), "zero_hit_bound": True}
         return {key: zero_hit_bounds(v, k) for key, v in obj.items()}
     if isinstance(obj, list):
         return [zero_hit_bounds(v, k) for v in obj]

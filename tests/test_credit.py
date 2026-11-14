@@ -174,8 +174,14 @@ def test_draft_report_sections_and_marking():
     c = json.loads((root / "results" / "credit.json").read_text())
     paths = re.findall(r"\[`([^`]+)`\]", t + dr.slides(c))
     assert len(paths) >= 60
+    from src.inputs import Assumptions
+    a = Assumptions()
     for p in paths:
-        dr.resolve(c, p)  # every cited number points at a real key
+        if p.startswith("assumptions.csv: "):
+            for key, period in re.findall(r"(\w+) \(([^)]+)\)", p):
+                a.num(key, period)
+        else:
+            dr.resolve(c, p)  # every cited number points at a real key
     assert 8 <= dr.slides(c).count("## ") <= 10
     for p in re.findall(r"`([^`]+)`", dr.slides(c).split("## 1.")[1]):
         if p.startswith(("passthrough", "overnight", "metrics", "breakeven")):

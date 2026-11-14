@@ -27,8 +27,8 @@
 
 - Claim: Six quarters give intervals that contain both 0.5 and 1.0.
 - Figure: `results/figures/credit_passthrough_regression.png`
-- Support: Aluminium 0.651 (-0.324 to 1.63); phosphate 1.52 (-2.13 to 5.17).
-- Keys: `passthrough_regression.segments`
+- Support: Aluminium 0.651 (-0.324 to 1.63); phosphate 1.52 (-2.13 to 5.17). FY25 sensitivity note implies phosphate 0.197 (basis not stated).
+- Keys: `passthrough_regression.segments`, `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment`
 
 ## 5. Collars buy little
 
@@ -44,7 +44,7 @@
 - Support: Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: -19.97 pts / -9.73 pts / -5.27 pts.
 - Keys: `overnight["q9_deferral__beta0.50"].rows[298].diff`, `overnight["q9_deferral__beta0.75"].rows[298].diff`, `overnight.q9_deferral.rows[298].diff`
 
-## 7. Long outages are the largest single risk
+## 7. Long outages are the largest effect tested
 
 - Claim: Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.
 - Figure: `results/figures/q10_disruption.png`

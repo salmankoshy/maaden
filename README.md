@@ -74,9 +74,9 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 **Caveats**
 
 - EBITDA is flat at FY25 (or a fixed multiple of it). Not a forecast.
-- No EBITDA from new capacity, which is conservative: capex adds debt but earns nothing inside the horizon.
+- No EBITDA from new capacity: capex adds debt but earns nothing inside the horizon, although Phosphate 3 Phase 1 is due online by end-2026 (Q2-26 release p.1). This drives breach at high capex more than price risk does (audit F3).
 - Refinancing is assumed: maturities roll, so gross debt moves with free cash flow only.
-- FY25 balance sheet; H1-26 is pending.
+- FY25 audited balance sheet. The H1-26 interim is in `source/` but not ingested (leverage on it is about 1.38x by the audit's arithmetic, `docs/AUDIT.md` F2).
 - Covenants are undisclosed. 3.0x is the top of management's target range, a management ceiling and not a covenant.
 
 ### Funding gap (cash + time deposits + undrawn facilities)
@@ -142,18 +142,18 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - No other commodities, no correlation, no OU, no disruptions, no policies.
 - No cash-flow waterfall: net debt does not move (no capex, interest, tax, dividends).
 - Thresholds are analyst assumptions; covenant levels are not disclosed.
-- Net debt anchor is 31-Dec-25 (H1-26 balance sheet not yet obtained).
+- Net debt anchor is 31-Dec-25; the H1-26 interim is in `source/` but not ingested. The reported-basis leverage divides Dec-25 net debt by LTM-to-Jun-26 EBITDA, a period mismatch.
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git 5a69819)
+### Results (seed 42, git 5cb0f31)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
 | | fixed | scaled |
 |---|---|---|
-| P(breach 2.5x), quarterly test (95% CI) | 0 of 10,000 (p < 0.0003) | 0.1449 [0.1386, 0.1512] |
-| P(breach 3.0x), quarterly test | 0 of 10,000 (p < 0.0003) | 0.0661 [0.0614, 0.0708] |
-| P(breach 2.5x), annual test | 0 of 10,000 (p < 0.0003) | 0.1449 [0.1386, 0.1512] |
+| P(breach 2.5x), quarterly test (95% CI) | 0 of 10,000 (p < 0.0006) | 0.1449 [0.1386, 0.1512] |
+| P(breach 3.0x), quarterly test | 0 of 10,000 (p < 0.0006) | 0.0661 [0.0614, 0.0708] |
+| P(breach 2.5x), annual test | 0 of 10,000 (p < 0.0006) | 0.1449 [0.1386, 0.1512] |
 | P95 leverage, month 12 | 1.599x | 3.197x |
 | Median leverage, month 12 | 1.415x | 1.713x |
 

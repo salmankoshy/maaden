@@ -4,6 +4,7 @@ side (decisions.md section 43). Qualitative claims are checked against the numbe
 the build instead of printing a sentence the results no longer support."""
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +18,15 @@ def resolve(c, path):
     for name, idx, key in TOKEN.findall(path):
         v = v[int(idx)] if idx else v[name or key]
     return v
+
+
+def hormuz_ebitda():
+    """Q2-26 vs Q2-25 group EBITDA change from assumptions.csv, cited."""
+    sys.path.insert(0, str(ROOT))
+    from src.inputs import Assumptions
+    a = Assumptions()
+    v = a.num("group_ebitda", "Q2-26") / a.num("group_ebitda", "Q2-25") - 1
+    return f"{v:+.0%} [`assumptions.csv: group_ebitda (Q2-26), group_ebitda (Q2-25)`]"
 
 
 def claim(cond, what):
@@ -131,7 +141,10 @@ class Keys:
 
     def frontier_range(self, b, lim="0.05"):
         """Tier 2 grid frontier: UCB-based s* (conservative) to LCB-based s* (optimistic)."""
-        f = self.tier2_frontier(b, lim)
+        return self.frontier_range_at(bb(b), lim)
+
+    def frontier_range_at(self, blk, lim="0.05"):
+        f = f'{blk}.frontier.high["{lim}"]'
         n = self.n
         if n.v(f"{f}.s_star_ucb") is None:
             return f"infeasible at the UCB [`{f}.s_star_ucb`]; LCB-based {n(f'{f}.s_star_lcb', 'bn')}"
@@ -187,6 +200,8 @@ def text(c, r=None):
     sens = "passthrough.sensitivity"
     dc = "debt_currency"
     last = len(c["passthrough"]["by_beta"][LEGACY]["capex_grid"]["high"]) - 1
+    hm = hormuz_ebitda()
+    fil = f"{sens}.filing_note_46_1_3"
 
     headline = btable([
         ("P(max L > 3.0x), zero capex", lambda b: n.cic(f"{bb(b)}.zero_capex.high")),
@@ -219,14 +234,14 @@ Ma'aden plans heavy capex while its earnings depend on aluminium, phosphate (DAP
 
 With FY25 EBITDA of {n('base.ebitda', 'sar')} held flat, leverage reaches 3.0x by 2030 at a constant capex of {n(f'{be}.breakeven_capex', 'sar')}. That falls to {n(f'{be20}.breakeven_capex', 'sar')} if EBITDA is 20% lower. Flat EBITDA is not how prices behave, so the core of the project is a simulation.
 
-The 2026 Strait of Hormuz closure is a live example of the risk. Ma'aden's Q2-26 DAP output fell 28% year on year (`inputs/disruption_events.csv`). The model starts from FY25, before the closure, and treats outages as a scenario overlay (Q10).
+The 2026 Strait of Hormuz closure is a live example of the risk. Ma'aden's Q2-26 DAP output fell 28% year on year (`inputs/disruption_events.csv`; the release attributes it to sulfur supply and logistics), yet Q2-26 group EBITDA was {hm} year on year because DAP prices rose. The model starts from FY25, before the closure, and treats outages as a scenario overlay (Q10).
 
 ## Analytic methods
 
 - Debt waterfall: interest on opening debt, tax at the effective rate with a zero floor, free cash flow after capex and NCI dividends, debt rolled forward. Leverage = (debt - cash - time deposits) / EBITDA. Maturities are refinanced. Breakeven capex by bisection.
 - Floating share: {n('metrics.floating_share', 'pct1')} of principal reprices; sukuk and SIDF loans are fixed (FY25 FS Note 46.1.2), and no swaps were held at 31-Dec-25. Of drawn debt {n(f'{dc}.usd_share_total', 'pct1')} is in US dollars (Note 35.11, sukuk classified USD); of the floating part {n(f'{dc}.sar_share_floating', 'pct1')} is in riyals.
 - Segment EBITDA = FY25 segment EBITDA + pass-through x revenue slope x (price - FY25 Pink Sheet average). Pass-through is the share of a revenue change that reaches EBITDA. 1.0 means costs are fixed, so a price fall reaches EBITDA in full.
-- Pass-through cannot be estimated from the filings yet. Quarterly OLS of segment EBITDA on price x volume x FX gives aluminium {n(f'{reg}.aluminum.price_x_volume.slope')} (95% CI {n(f'{reg}.aluminum.price_x_volume.lo')} to {n(f'{reg}.aluminum.price_x_volume.hi')}, n = {n(f'{reg}.aluminum.price_x_volume.n')}), phosphate {n(f'{reg}.dap.price_x_volume.slope')} ({n(f'{reg}.dap.price_x_volume.lo')} to {n(f'{reg}.dap.price_x_volume.hi')}, n = {n(f'{reg}.dap.price_x_volume.n')}) and gold {n(f'{reg}.gold.price_x_volume.slope')} ({n(f'{reg}.gold.price_x_volume.lo')} to {n(f'{reg}.gold.price_x_volume.hi')}). So pass-through is an axis from 0.5 to 1.0, with 1.0 the fixed-cost stress. All values share the same draws, so differences across pass-through are paired.
+- Pass-through cannot be estimated from the filings yet. Quarterly OLS of segment EBITDA on price x volume x FX gives aluminium {n(f'{reg}.aluminum.price_x_volume.slope')} (95% CI {n(f'{reg}.aluminum.price_x_volume.lo')} to {n(f'{reg}.aluminum.price_x_volume.hi')}, n = {n(f'{reg}.aluminum.price_x_volume.n')}), phosphate {n(f'{reg}.dap.price_x_volume.slope')} ({n(f'{reg}.dap.price_x_volume.lo')} to {n(f'{reg}.dap.price_x_volume.hi')}, n = {n(f'{reg}.dap.price_x_volume.n')}) and gold {n(f'{reg}.gold.price_x_volume.slope')} ({n(f'{reg}.gold.price_x_volume.lo')} to {n(f'{reg}.gold.price_x_volume.hi')}). So pass-through is an axis from 0.5 to 1.0, with 1.0 the fixed-cost stress. All values share the same draws, so differences across pass-through are paired. The FY25 commodity sensitivity note (FS Note 46.1.3, 10% price move, other variables constant) matches the model's revenue slope for aluminium ({n(f'{fil}.beta_by_segment.aluminum')}) and gold ({n(f'{fil}.beta_by_segment.gold')}) but implies {n(f'{fil}.beta_by_segment.dap')} for phosphate; the note does not state its phosphate price or volume basis, so this filing-calibrated case is reported beside the axis, not as the base.
 - Price models: zero-drift correlated GBM, and an AR(1)/Ornstein-Uhlenbeck alternative on CPI-deflated log prices with a Kendall bias correction (Q5). ADF p-values on real prices: aluminium {n(f'{fit}.aluminum.adf_p_value')}, DAP {n(f'{fit}.dap.adf_p_value')}, gold {n(f'{fit}.gold.adf_p_value')}; mean reversion is supported for aluminium only.
 - Options: Black-76 zero-cost aluminium collar, floor at 90% of the forward, call strike solved so premiums match: {n(f'{o}.q7_collar.strikes_at_spot.K_call')} USD/t at the October 2026 spot (Q7). Arithmetic-average (Asian) collar priced by MC with the geometric closed form as control variate (Q8).
 - Rates: Vasicek fitted to monthly SOFR. The riyal peg ties SAMA policy rates to the Fed, so SOFR carries the common factor of SAIBOR; the spread is not modeled. 5-year par swap rate {n(f'{o}.q11_rates.swap_rate_5y', 'pct')} (Q11).
@@ -234,8 +249,8 @@ The 2026 Strait of Hormuz closure is a live example of the risk. Ma'aden's Q2-26
 
 ## Simulation algorithms
 
-- Common random numbers: one pre-drawn array of standard normals is used for every capex level, policy and pass-through value. Antithetic pairs: CIs come from pair means. Seed {n('stochastic.seed', 'raw')}; {n('passthrough.n_paths')} paths for Tier 2 and {n(f'{q12}.n_paths')} for the frontier. A proportion with zero hits gets the rule-of-three upper bound 3/n.
-- Variance reduction at equal n (Q13, pass-through 1.0): antithetic VRF {n(f'{vr_ag}.variance_reduction_factor')} at guidance capex but {n(f'{vr_a0}.variance_reduction_factor')} in the zero-capex tail; CRN {n(f'{vr_crn}.variance_reduction_factor')} on a 500m capex step; geometric control variate {n(f'{vr_cv}.variance_reduction_factor')}. Cross-entropy importance sampling at zero capex: SE ratio {n(f"{k.q4('0.75')}.se_ratio_crude_over_is")} at pass-through 0.75 and {n(f"{k.q4('1.00')}.se_ratio_crude_over_is")} at 1.0. At 0.5 the crude estimator sees no breach; multi-level cross-entropy puts the probability at {n(f"{k.q4('0.50')}.is.p")} (SE {n(f"{k.q4('0.50')}.is.se")}).
+- Common random numbers: one pre-drawn array of standard normals is used for every capex level, policy and pass-through value. Antithetic pairs: CIs come from pair means. Seed {n('stochastic.seed', 'raw')}; {n('passthrough.n_paths')} paths for Tier 2 and {n(f'{q12}.n_paths')} for the frontier. A proportion with zero hits gets the rule-of-three upper bound 3/(n/2), counting antithetic pairs.
+- Variance reduction at equal n (Q13, pass-through 1.0): antithetic VRF {n(f'{vr_ag}.variance_reduction_factor')} at guidance capex but {n(f'{vr_a0}.variance_reduction_factor')} in the zero-capex tail; CRN {n(f'{vr_crn}.variance_reduction_factor')} on a 500m capex step; geometric control variate {n(f'{vr_cv}.variance_reduction_factor')}. Cross-entropy importance sampling at zero capex: SE ratio {n(f"{k.q4('0.75')}.se_ratio_crude_over_is")} at pass-through 0.75 and {n(f"{k.q4('1.00')}.se_ratio_crude_over_is")} at 1.0. At 0.5 the crude estimator sees no breach; multi-level cross-entropy puts the probability below one in a million, a Gaussian-tail property of a linear model rather than a credit number.
 - Path-dependent policies run year by year: deferral uses last year's leverage, and backlog unspent at 2030 is reported. Outages are compound Poisson, pre-drawn at unit scale so a parameter change moves the same events.
 - Validation: rolling-origin backtest of 12-month P5-P95 bands, refit monthly on 10-year windows (Q6). The frontier is re-estimated on a fresh seed stream and at doubled n.
 
@@ -251,9 +266,9 @@ The zero-capex breach probability is a cost assumption. The paired difference be
 
 {policies}
 
-Deferral cuts breach most where it is used most, and costs EBITDA: at 16bn and pass-through 1.0 it forgoes {n(f"{k.q9('1.00')}.ebitda_forgone_per_year.mean", 'sar')} a year and leaves a mean backlog of {n(f"{k.q9('1.00')}.mean_backlog_2030", 'sar')} at 2030. Collars change little: the floor sits at 90% of the forward on 75% of aluminium volume, and DAP is not hedged. At zero capex and pass-through 1.0, setting aluminium volatility to zero gives {n.cic(f'{vol}.aluminum_sigma_zero')} and setting DAP volatility to zero gives {n.cic(f'{vol}.dap_sigma_zero')}, against {n.cic(f'{vol}.all_volatile')} with all three volatile. An Asian collar protects less than a European one: {n(f'{q8}.vs_euro_diff', 'pts')} at 16bn, 75% hedge (pass-through 1.0). Year-long outages, the length of the Red Sea and Hormuz episodes, are the largest single effect.
+Deferral cuts breach most where it is used most, and costs EBITDA: at 16bn and pass-through 1.0 it forgoes {n(f"{k.q9('1.00')}.ebitda_forgone_per_year.mean", 'sar')} a year and leaves a mean backlog of {n(f"{k.q9('1.00')}.mean_backlog_2030", 'sar')} at 2030. Collars change little: the floor sits at 90% of the forward on 75% of aluminium volume, and DAP is not hedged. At zero capex and pass-through 1.0, setting aluminium volatility to zero gives {n.cic(f'{vol}.aluminum_sigma_zero')} and setting DAP volatility to zero gives {n.cic(f'{vol}.dap_sigma_zero')}, against {n.cic(f'{vol}.all_volatile')} with all three volatile. An Asian collar protects less than a European one: {n(f'{q8}.vs_euro_diff', 'pts')} at 16bn, 75% hedge (pass-through 1.0). Year-long outages, the length of the Red Sea and Hormuz episodes, are the largest effect in the outage grid; the grid's frequencies are not calibrated, and lost volume is costed at full revenue.
 
-3. Sensitivities (Tier 2, 5% limit, frontier at the UCB). Gold held at pass-through 1.0: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.gold_beta_1.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Start from 2026 prices instead of FY25 averages: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.start_prices_2026.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Severance fee as a fixed charge: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.severance_fixed.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}.
+3. Sensitivities (Tier 2, 5% limit, frontier at the UCB). Gold held at pass-through 1.0: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.gold_beta_1.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Start from 2026 prices instead of FY25 averages: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.start_prices_2026.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Severance fee as a fixed charge: {', '.join(f"{float(b):.2f} -> {n(f'{sens}.severance_fixed.by_beta[\"{b}\"].frontier.high[\"0.05\"].s_star_ucb', 'bn')}" for b in BETAS)}. Filing-calibrated pass-through (Note 46.1.3): zero-capex breach {n.cic(f'{fil}.block.zero_capex.high')}, frontier at 5% {k.frontier_range_at(fil + '.block', '0.05')}, at 10% {k.frontier_range_at(fil + '.block', '0.1')}.
 
 4. Model risk. At zero capex and pass-through 1.0, P(max L > 3.0x) is {n.cic(f"{k.q5('1.00', 0.0)}.p_gbm")} under GBM and {n.cic(f"{k.q5('1.00', 0.0)}.p_ou_hat")} under OU. Rolling 12-month GBM bands cover realized aluminium prices {n.ci(f'{bt}.aluminum.full.gbm', 'pct', 'coverage')}, DAP {n.ci(f'{bt}.dap.full.gbm', 'pct', 'coverage')}, gold {n.ci(f'{bt}.gold.full.gbm', 'pct', 'coverage')}, against a 90% target. A fit ending 2019 left DAP inside its GBM band in {n(f'{o}.q6_backtest.fit_on_pre_2020.dap.share_months_inside_gbm', 'pct')} of 2020-22 months.
 
@@ -278,7 +293,7 @@ SLIDES = [
     ("The data cannot pick a pass-through", "Six quarters give intervals that contain both 0.5 and 1.0.", "credit_passthrough_regression.png"),
     ("Collars buy little", "A 75% aluminium collar moves the frontier by a few hundred million at most.", "q12_frontier.png"),
     ("Deferral trades EBITDA for headroom", "Deferral cuts breach most at high capex and leaves a backlog past 2030.", "q9_deferral.png"),
-    ("Long outages are the largest single risk", "Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.", "q10_disruption.png"),
+    ("Long outages are the largest effect tested", "Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.", "q10_disruption.png"),
     ("Model risk is as large as policy", "GBM and OU disagree by more than the hedge moves the result; bands under-cover.", "q5_ou_vs_gbm.png"),
     ("What a lender needs to know", "Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.", "credit_frontier_by_passthrough.png"),
 ]
@@ -301,8 +316,9 @@ def slide_support(c):
          + fmt(n.v("passthrough_regression.segments.aluminum.price_x_volume.hi"), "num") + "); phosphate "
          + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.slope"), "num") + " ("
          + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.lo"), "num") + " to "
-         + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.hi"), "num") + ").",
-         "`passthrough_regression.segments`"),
+         + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.hi"), "num") + "). FY25 sensitivity note implies phosphate "
+         + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap"), "num") + " (basis not stated).",
+         "`passthrough_regression.segments`, `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment`"),
         (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}.",
          cite(lambda b: k.q12(b) + '["gbm_0.05"]')),
         (f"Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: {tri(lambda b: k.q9(b) + '.diff', 'pts')}.", cite(lambda b: k.q9(b) + ".diff")),

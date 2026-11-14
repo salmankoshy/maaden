@@ -107,8 +107,8 @@ All numbers are injected by generator scripts from `results/*.json`; a test reso
 - Prose is first-draft and flagged as such; the first-person sections (what I learned, challenges) are written from the repo record and marked for you to rewrite in your own words.
 
 ### G. Independent audit (1.5 h)
-- [ ] Fresh subagent, no context beyond the repo path and the build-plan audit prompt. Scope: inputs vs sources (internal consistency and any PDFs present in `source/`), CI methods (pair means, paired CRN, any iid formula on antithetic data, IS and backtest exceptions), placeholder leaks, claims vs code, SAR m vs USD units.
-- [ ] Fix findings under about 20 minutes each; the rest go to Limitations in both reports with the auditor's wording.
+- [x] Fresh subagent, no context beyond the repo path and the build-plan audit prompt. Scope: inputs vs sources (internal consistency and any PDFs present in `source/`), CI methods (pair means, paired CRN, any iid formula on antithetic data, IS and backtest exceptions), placeholder leaks, claims vs code, SAR m vs USD units.
+- [x] Fix findings under about 20 minutes each; the rest go to Limitations in both reports with the auditor's wording. **Done:** 15 findings; F6 fixed, F1/F3/F5/F8/F9 partly fixed (claims corrected, filing-calibrated case added), the rest listed in final report Limitations and the memo. Dispositions in `docs/AUDIT.md`.
 - Accept: `docs/AUDIT.md` holds the raw findings and a disposition per finding (fixed with commit, or listed as limitation).
 - `source/` is present (note 3): the auditor checks every sourced row it can locate against the PDF page cited and reports matches, mismatches and rows it could not locate.
 

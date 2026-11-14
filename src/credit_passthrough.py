@@ -25,10 +25,10 @@ ZERO_HIT_K = None  # set from assumptions in results()
 
 
 def ci(flags, z):
-    """Pair-mean CI; with zero hits the upper bound is the rule of three k/n (plan section 4), not 0."""
+    """Pair-mean CI; with zero hits the upper bound is the rule of three over the n/2 independent pairs, k/(n/2), not 0."""
     r = credit_mc.pair_ci(flags, z)
     if r["hits"] == 0 and ZERO_HIT_K is not None:
-        r["hi"] = ZERO_HIT_K / r["n"]
+        r["hi"] = ZERO_HIT_K / (r["n"] // 2)
         r["zero_hit_bound"] = True
     return r
 
@@ -98,6 +98,18 @@ def results(inp, breakevens, a=None):
         s = credit_mc.load_model(a, beta=b, p0=p_2026)
         start_2026[key(b)] = block(paths(s), inp, s, limits, breakevens)
         severance[key(b)] = block(E, inp_sev, m, limits, breakevens)
+    # Per-segment pass-through implied by FY25 FS Note 46.1.3 (10% price move, costs held constant): filing / model slope.
+    shock = a.num("commodity_sens_price_move")
+    filing = np.array([a.num("commodity_sens_10pct", s) for s in credit_mc.COMMODITIES])
+    model_10 = base["rev_sens"] * shock * base["p0_fy25"]
+    f_beta = filing / model_10
+    fm = credit_mc.load_model(a, beta=f_beta)
+    filing_case = {"note": "per-segment pass-through = Note 46.1.3 sensitivity / model revenue slope x 10% x FY25 price; "
+                           "the note's phosphate price and volume basis is not stated",
+                   "beta_by_segment": dict(zip(credit_mc.COMMODITIES, f_beta.tolist())),
+                   "model_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, model_10.tolist())),
+                   "filing_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, filing.tolist())),
+                   "block": block(paths(fm), inp, fm, limits, breakevens)}
     return {
         "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
         "surface_high": surface,
@@ -107,6 +119,7 @@ def results(inp, breakevens, a=None):
             "gold_beta_1": {"note": "aluminium and phosphate at beta, gold at 1.0 (gold costs do not move with gold)", "by_beta": gold_fixed},
             "start_prices_2026": {"note": "start from price_anchor_date prices; segment EBITDA moved by beta x revenue slope",
                                   "p0": dict(zip(credit_mc.COMMODITIES, p_2026.tolist())), "by_beta": start_2026},
+            "filing_note_46_1_3": filing_case,
             "severance_fixed": {"note": "severance fee as fixed annual charge at FY25 level; tau on income without it",
                                 "tau_ex_severance": inp_sev["tau"], "fixed_charge": inp_sev["tax_fixed"], "by_beta": severance},
         },

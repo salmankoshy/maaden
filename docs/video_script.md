@@ -70,7 +70,9 @@ Phosphate is worse, because the Hormuz closure cut volumes while prices rose. Th
 
 Gold looks closer to one, which makes sense. Mining costs do not rise because the gold price does.
 
-That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power.
+The annual report has one more clue. Its price sensitivity table matches my model for aluminium and gold, but for phosphate it implies a pass-through of about 0.2. It does not say what price or volume it uses, so I show it as a separate case. In that case the frontier at 5 percent is about 9 billion riyals, close to my low end.
+
+That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power, and the basis of that sensitivity table.
 
 ## Policies (5:45 to 7:15)
 
@@ -94,7 +96,9 @@ In 2026 the Strait of Hormuz closed, and Ma'aden's fertilizer output fell by 28 
 
 So I added export outages. If an outage lasting a year on average hits once every two years and halves exports, the breach chance at 16 billion rises by 26 to 41 points.
 
-That is the largest single effect in the whole study.
+That is the largest effect in my outage scenarios, although how often outages happen is a guess, not a calibration.
+
+And in the real 2026 episode group earnings still rose, because fertilizer prices went up while volumes fell.
 
 The Red Sea attacks cut Suez traffic by more than half for two years. The tanker war in the 1980s cut Gulf shipping by a quarter. So long outages are not a fantasy.
 
@@ -157,6 +161,8 @@ Total 10:00.
 | `overnight.q5_ou.rows[0].p_ou_hat.p` | 0.0032 |
 | `overnight.q6_backtest.rolling.dap.full.gbm.coverage` | 0.7702 |
 | `passthrough_regression.segments.aluminum.price_x_volume.slope` | 0.6506 |
+| `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap` | 0.1969 |
+| `passthrough.sensitivity.filing_note_46_1_3.block.frontier.high["0.05"].s_star_ucb` | 9,000 |
 | `passthrough_regression.segments.gold.price_x_volume.slope` | 0.8332 |
 | `base.ebitda` | 16,159 |
 | `overnight.q9_deferral.rows[298].ebitda_forgone_per_year.mean` | 163 |

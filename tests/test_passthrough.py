@@ -107,13 +107,13 @@ def test_severance_fixed_inputs(ctx):
 def test_zero_hits_use_rule_of_three():
     credit_passthrough.ZERO_HIT_K = 3.0
     r = credit_passthrough.ci(np.zeros(1000, dtype=bool), 1.96)
-    assert r["hi"] == pytest.approx(0.003) and r["zero_hit_bound"]
+    assert r["hi"] == pytest.approx(0.006) and r["zero_hit_bound"]
 
 
 def test_zero_hit_bounds_applied_recursively():
     from src.report_utils import zero_hit_bounds
     d = {"a": [{"hits": 0, "n": 1000, "p": 0.0, "lo": 0.0, "hi": 0.0}], "b": {"hits": 2, "n": 10, "hi": 0.4}}
     out = zero_hit_bounds(d, 3)
-    assert out["a"][0]["hi"] == pytest.approx(0.003) and out["a"][0]["zero_hit_bound"]
+    assert out["a"][0]["hi"] == pytest.approx(0.006) and out["a"][0]["zero_hit_bound"]
     assert out["b"] == d["b"]
     assert d["a"][0]["hi"] == 0.0  # input not mutated

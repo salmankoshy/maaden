@@ -21,7 +21,7 @@ def p_hat(B, ci_level, k):
     p = pair.mean()
     out = {"p": float(p), "n": int(n), "hits": int(B.sum())}
     if B.sum() == 0:
-        out.update(lo=0.0, hi=k / n, zero_hit_bound=k / n)
+        out.update(lo=0.0, hi=k / (n // 2), zero_hit_bound=k / (n // 2))  # n/2 independent antithetic pairs
         return out
     z = stats.norm.ppf(1 - (1 - ci_level) / 2)
     h = z * pair.std(ddof=1) / np.sqrt(len(pair))
