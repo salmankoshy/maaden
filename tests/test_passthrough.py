@@ -117,3 +117,20 @@ def test_zero_hit_bounds_applied_recursively():
     assert out["a"][0]["hi"] == pytest.approx(0.006) and out["a"][0]["zero_hit_bound"]
     assert out["b"] == d["b"]
     assert d["a"][0]["hi"] == 0.0  # input not mutated
+
+
+def test_filing_case_uses_segment_revenue(ctx):
+    a, _ = ctx
+    shock = a.num("commodity_sens_price_move")
+    for seg, sales, expect in (("aluminum", "al_sales", 0.916), ("dap", "phosphate_sales", 0.166), ("gold", "bmnm_sales", 1.000)):
+        beta = a.num("commodity_sens_10pct", seg) / (shock * a.num(sales, "FY25"))
+        assert beta == pytest.approx(expect, abs=0.001)
+
+
+def test_rate_sensitivity_vs_filing(ctx):
+    a, inp = ctx
+    r = credit.rate_sensitivity_vs_filing(inp, a)
+    assert r["31-Dec-25"]["model_variable_year_end"] == pytest.approx(228.85, abs=0.01)
+    assert r["31-Dec-25"]["filing"] == 333.83
+    for per in ("31-Dec-25", "31-Dec-24"):  # company figure exceeds 100bp on every year-end balance
+        assert r[per]["filing"] > r[per]["all_principal_year_end"] > r[per]["model_variable_year_end"]

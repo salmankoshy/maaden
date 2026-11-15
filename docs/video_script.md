@@ -70,7 +70,7 @@ Phosphate is worse, because the Hormuz closure cut volumes while prices rose. Th
 
 Gold looks closer to one, which makes sense. Mining costs do not rise because the gold price does.
 
-The annual report has one more clue. Its price sensitivity table matches my model for aluminium and gold, but for phosphate it implies a pass-through of about 0.2. It does not say what price or volume it uses, so I show it as a separate case. In that case the frontier at 5 percent is about 9 billion riyals, close to my low end.
+The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it implies a pass-through of about 0.17. It does not say what price or volume it uses, so I show it as a separate case. In that case the frontier at 5 percent is about 10 billion riyals, close to my low end.
 
 That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power, and the basis of that sensitivity table.
 
@@ -161,8 +161,8 @@ Total 10:00.
 | `overnight.q5_ou.rows[0].p_ou_hat.p` | 0.0032 |
 | `overnight.q6_backtest.rolling.dap.full.gbm.coverage` | 0.7702 |
 | `passthrough_regression.segments.aluminum.price_x_volume.slope` | 0.6506 |
-| `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap` | 0.1969 |
-| `passthrough.sensitivity.filing_note_46_1_3.block.frontier.high["0.05"].s_star_ucb` | 9,000 |
+| `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap` | 0.1661 |
+| `passthrough.sensitivity.filing_note_46_1_3.block.frontier.high["0.05"].s_star_ucb` | 9,500 |
 | `passthrough_regression.segments.gold.price_x_volume.slope` | 0.8332 |
 | `base.ebitda` | 16,159 |
 | `overnight.q9_deferral.rows[298].ebitda_forgone_per_year.mean` | 163 |

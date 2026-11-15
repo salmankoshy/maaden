@@ -102,11 +102,15 @@ def results(inp, breakevens, a=None):
     shock = a.num("commodity_sens_price_move")
     filing = np.array([a.num("commodity_sens_10pct", s) for s in credit_mc.COMMODITIES])
     model_10 = base["rev_sens"] * shock * base["p0_fy25"]
-    f_beta = filing / model_10
+    sales_10 = np.array([a.num(a.str("commodity_sens_segment_sales", s), "FY25") for s in credit_mc.COMMODITIES]) * shock
+    f_beta = filing / sales_10
     fm = credit_mc.load_model(a, beta=f_beta)
-    filing_case = {"note": "per-segment pass-through = Note 46.1.3 sensitivity / model revenue slope x 10% x FY25 price; "
-                           "the note's phosphate price and volume basis is not stated",
+    filing_case = {"note": "per-segment pass-through = Note 46.1.3 sensitivity / (10% x FY25 segment revenue); "
+                           "cross-check against the model's price slope in beta_vs_model_slope. The note's price and volume "
+                           "basis is not stated",
                    "beta_by_segment": dict(zip(credit_mc.COMMODITIES, f_beta.tolist())),
+                   "beta_vs_model_slope": dict(zip(credit_mc.COMMODITIES, (filing / model_10).tolist())),
+                   "segment_sales_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, sales_10.tolist())),
                    "model_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, model_10.tolist())),
                    "filing_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, filing.tolist())),
                    "block": block(paths(fm), inp, fm, limits, breakevens)}

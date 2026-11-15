@@ -12,7 +12,8 @@ Work done by the agent on 2026-11-13 and 2026-11-14, following `docs/FINAL_PLAN.
 | 5a69819 | B: tests write to a temp dir; deterministic xlsx |
 | 5cb0f31 | C, D, E, rate model, F |
 | 57c97ea | G: audit and fixes |
-| (this commit) | H, I: refreshed figures, this report, CLAUDE.md phase line |
+| ddcbc67 | H, I: refreshed figures, this report, CLAUDE.md phase line |
+| (this commit) | Owner review: Note 46.1.2 rate comparison, revenue-based Note 46.1.3 pass-through |
 
 The 22 picked commits and the agent's own commits still carry `Co-Authored-By: Claude` trailers. Stripping them was blocked, so you chose to do it with your own rebase (option a).
 
@@ -22,11 +23,12 @@ The 22 picked commits and the agent's own commits still carry `Co-Authored-By: C
    - Tier 2, Q2-Q13 and the regression sensitivity run at 0.5 / 0.75 / 1.0 on the same draws.
    - Quarterly OLS cannot identify pass-through, which is reported as a finding (decisions 43).
 2. **Filing-calibrated case (from the audit).**
-   - FS Note 46.1.3 (p.192) implies pass-through of 0.997 for aluminium and 0.999 for gold, matching the model at 1.0, but 0.197 for phosphate.
-   - The note does not state its phosphate basis, so this is a sensitivity, not the base (decisions 55).
+   - FS Note 46.1.3 (p.192) over 10% of FY25 segment revenue implies pass-through of 0.92 for aluminium, 1.00 for gold and 0.17 for phosphate (against the model's own price slope: 0.997, 0.999, 0.197).
+   - The note does not state its price or volume basis, so this is a labelled case, not the base (decisions 55).
 3. **Floating share is 70.4%, not 82.6%.**
    - Note 46.1.2 (p.192) gives fixed-rate borrowings directly; SIDF loans are fixed as well as the sukuk, and no swaps were held.
-   - The 100bp shock now costs 228.85 a year instead of 268.7. The filing's own +100bp figure, 333.83, is not reconciled (audit F11).
+   - The 100bp shock now costs 228.85 a year instead of 268.7.
+   - The company's own +100bp figure is 333.83 (FY24: 480.81). That is more than 1% of all year-end principal (325.29; FY24 362.70), so no year-end balance reproduces it; the note gives no basis. Reported beside the model, not reconciled (decisions 56, `rate_sensitivity_vs_filing`).
 4. **Debt currency split from Note 35.11, with the sukuk classified as USD.**
    - Drawn debt is 47.1% USD.
    - Floating debt is 57.8% SAR and 42.2% USD.
@@ -44,7 +46,7 @@ The 22 picked commits and the agent's own commits still carry `Co-Authored-By: C
    - draft report, final report and two-page memo;
    - 10-minute video script;
    - 9-slide deck (`slides/presentation.pptx`);
-   - README table and decisions 43-55.
+   - README table and decisions 43-56.
    - Qualitative claims are checked against the numbers when the documents build.
 10. **What still matches credit-core at pass-through 1.0.** Results are identical key by key except the Tier 1 rate shock, Q11 and Q12 (floating share) and Q10 (new 12-month case).
 
@@ -53,9 +55,9 @@ The 22 picked commits and the agent's own commits still carry `Co-Authored-By: C
 | | Pass-through 0.50 | 0.75 | 1.00 (costs fixed) | Filing-calibrated (Note 46.1.3) |
 |---|---|---|---|---|
 | P(max L > 3.0x), zero capex | 0.00% (0.00-0.06%) | 0.29% (0.18-0.40%) | 5.22% (4.80-5.64%) | 0.00% (0.00-0.06%) |
-| P(max L > 3.0x), 15.5bn a year (guidance marker) | 46.45% (46.06-46.84%) | 52.70% (52.27-53.13%) | 56.57% (56.06-57.08%) | 43.95% (43.48-44.42%) |
-| Frontier at 5%, Tier 2 grid (UCB to LCB) | 8.5-9.0bn | 4.5bn | none at UCB (LCB 0) | 9.0bn |
-| Frontier at 10%, Tier 2 grid | 10.0-10.5bn | 6.5bn | 2.0-2.5bn | 10.0-10.5bn |
+| P(max L > 3.0x), 15.5bn a year (guidance marker) | 46.45% (46.06-46.84%) | 52.70% (52.27-53.13%) | 56.57% (56.06-57.08%) | 42.79% (42.30-43.28%) |
+| Frontier at 5%, Tier 2 grid (UCB to LCB) | 8.5-9.0bn | 4.5bn | none at UCB (LCB 0) | 9.5bn |
+| Frontier at 10%, Tier 2 grid | 10.0-10.5bn | 6.5bn | 2.0-2.5bn | 10.5-11.0bn |
 | Frontier at 5%, Q12 (no policy, Vasicek rates) | 9.2bn | 4.9bn | none | not run |
 | Frontier at 10%, Q12 | 10.4bn | 6.7bn | 2.7bn | not run |
 
@@ -82,7 +84,7 @@ The clone was then fast-forwarded to 57c97ea and `run_all.py` and `pytest` were 
 
 ## Open decisions (yours)
 
-1. **Filing-calibrated pass-through as base?** Note 46.1.3 gives phosphate about 0.2, outside the 0.5-1.0 axis. Find out what "phosphate prices" and volume the note uses. If it is DAP on sales volume, it is the strongest pass-through evidence you have, and the frontier at 5% is about 9bn.
+1. **Filing-calibrated pass-through as base?** Note 46.1.3 gives phosphate about 0.17, outside the 0.5-1.0 axis. Find out what "phosphate prices" and volume the note uses. If it is DAP on sales volume, it is the strongest pass-through evidence you have, and the frontier at 5% is about 9.5bn.
 2. **Re-anchor at H1-26?** The interim in `source/` gives 1.38x (audit F2). Your earlier decision was the FY25 audited base.
 3. **Capex cases.** Add FY25 actual (6.9bn) and the H1-26 run-rate as named cases, and a Phosphate 3 EBITDA ramp (audit F3).
 4. **Liquidity cap.** The RCF matures December 2027 (Note 35.9). Either keep "assumes renewal" or make the cap time-varying (audit F4).

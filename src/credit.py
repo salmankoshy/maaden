@@ -70,6 +70,21 @@ def debt_currency(a=None):
             "fixed_share_note_35_11": 1 - flt_tot / tot}
 
 
+def rate_sensitivity_vs_filing(inp, a=None):
+    """Model +100bp annual cost vs the company's Note 46.1.2 figure, for FY25 and the FY24 comparative, with the
+    implied rate on candidate bases. The note gives no basis; this shows which bases it is not."""
+    a = a or Assumptions()
+    bump = inp["shock_bp"] / BP_PER_UNIT
+    out = {}
+    for per in ("31-Dec-25", "31-Dec-24"):
+        fixed, var = a.num("fixed_rate_borrowings", per), a.num("variable_rate_borrowings", per)
+        filing = a.num("rate_sens_100bp_filing", per)
+        out[per] = {"filing": filing, "model_variable_year_end": var * bump, "all_principal_year_end": (fixed + var) * bump,
+                    "filing_over_variable": filing / var, "filing_over_principal": filing / (fixed + var),
+                    "gap_vs_model": filing - var * bump}
+    return out
+
+
 def floating_share(inp):
     """Share of principal at a variable rate: 1 - fixed-rate borrowings (sukuk and SIDF, Note 46.1.2) / principal."""
     return 1 - inp["fixed_borrowings"] / inp["principal"]

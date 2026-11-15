@@ -10,6 +10,7 @@ from src.inputs import Assumptions  # noqa: E402
 
 def _core_items(c):
     b, m, s = c["base"], c["metrics"], c["stochastic"]
+    rs = c["rate_sensitivity_vs_filing"]["31-Dec-25"]
     dc = c["debt_currency"]
     a = Assumptions()
     ext = {"pif_stake": a.num("pif_stake", "31-Dec-25"), "moodys_issuer_rating": a.str("moodys_issuer_rating", "06-Feb-2025"),
@@ -73,10 +74,11 @@ def _core_items(c):
         ("How exposed is Ma'aden to interest rates?",
          f"About {100 * m['floating_share']:.1f}% of principal is floating, meaning its rate resets with the market; the fixed part is the sukuk (Islamic bonds) and the SIDF loans, per the FY25 interest rate risk note. "
          f"A {b['shock_bp']:.0f} bp rise, where 100 bp is one percentage point, costs about SAR {m['rate_shock_cost']:,.1f}m a year on today's principal. "
+         f"Ma'aden's own disclosure says SAR {rs['filing']:,.1f}m, which is more than 1% of even total principal ({rs['all_principal_year_end']:,.1f}), so it must use a basis beyond year-end debt that the note does not state. "
          f"It lowers the flat {high}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. "
          f"By currency, {100 * dc['usd_share_total']:.0f}% of drawn debt is in US dollars, including the sukuk, and of the floating part {100 * dc['sar_share_floating']:.0f}% is in riyals and {100 * dc['usd_share_floating']:.0f}% in dollars.",
          "floating share = 1 - fixed-rate borrowings / principal; cost = share * principal * shock; currency split from Note 35.11 drawdowns",
-         "fixed_rate_borrowings (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)"),
+         "fixed_rate_borrowings, rate_sens_100bp_filing (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)"),
         ("Does Ma'aden hedge that with interest rate swaps?",
          "An interest rate swap (IRS) exchanges floating payments for fixed ones. Not at the moment: the FY25 statements say swaps were used in prior periods but none were held at 31 December 2025. "
          "So the whole variable-rate share is open to rates, and the pay-fixed swap in the simulation is a policy Ma'aden could add, not one it has.",

@@ -47,7 +47,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 
 2026 capex guidance (SAR {b['capex_guidance_2026']:,.0f}m) sits about {gap_5:.0f}% below the {th['high']}x breakeven of SAR {flat['breakeven_capex']:,.0f}m.
 
-**Rate sensitivity.** +{b['shock_bp']:.0f} bp on the floating share costs SAR {m['rate_shock_cost']:,.1f}m a year on today's principal and lowers the flat-EBITDA {th['high']}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. Applied to all debt it would be {flat['breakeven_capex_shock_all_debt']:,.0f}.
+**Rate sensitivity.** +{b['shock_bp']:.0f} bp on the floating share costs SAR {m['rate_shock_cost']:,.1f}m a year on today's principal and lowers the flat-EBITDA {th['high']}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. Applied to all debt it would be {flat['breakeven_capex_shock_all_debt']:,.0f}. The company's own +100 bp figure (FS Note 46.1.2) is SAR {c['rate_sensitivity_vs_filing']['31-Dec-25']['filing']:,.2f}m, {100 * c['rate_sensitivity_vs_filing']['31-Dec-25']['filing_over_variable']:.2f}% of year-end variable borrowings and more than 1% of all principal ({c['rate_sensitivity_vs_filing']['31-Dec-25']['all_principal_year_end']:,.2f}); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
 
 **Maturity wall.** {100 * wall['share']:.1f}% of principal falls due in 2030.
 

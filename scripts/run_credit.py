@@ -60,6 +60,7 @@ def build():
         "passthrough_regression": passthrough.results(a),
         "passthrough": credit_passthrough.results(inp, table, a),
         "debt_currency": credit.debt_currency(a),
+        "rate_sensitivity_vs_filing": credit.rate_sensitivity_vs_filing(inp, a),
         "overnight": zero_hit_bounds(load_items(), a.num("zero_hit_bound_k")),
     }
 

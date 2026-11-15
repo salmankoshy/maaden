@@ -67,10 +67,10 @@ EBITDA covers interest on borrowings 8.76 times, or 7.44 times on total finance 
 
 ## 10. How exposed is Ma'aden to interest rates?
 
-About 70.4% of principal is floating, meaning its rate resets with the market; the fixed part is the sukuk (Islamic bonds) and the SIDF loans, per the FY25 interest rate risk note. A 100 bp rise, where 100 bp is one percentage point, costs about SAR 228.9m a year on today's principal. It lowers the flat 3.0x breakeven from 17,113 to 16,861. By currency, 47% of drawn debt is in US dollars, including the sukuk, and of the floating part 58% is in riyals and 42% in dollars.
+About 70.4% of principal is floating, meaning its rate resets with the market; the fixed part is the sukuk (Islamic bonds) and the SIDF loans, per the FY25 interest rate risk note. A 100 bp rise, where 100 bp is one percentage point, costs about SAR 228.9m a year on today's principal. Ma'aden's own disclosure says SAR 333.8m, which is more than 1% of even total principal (325.3), so it must use a basis beyond year-end debt that the note does not state. It lowers the flat 3.0x breakeven from 17,113 to 16,861. By currency, 47% of drawn debt is in US dollars, including the sukuk, and of the floating part 58% is in riyals and 42% in dollars.
 
 - Formula: floating share = 1 - fixed-rate borrowings / principal; cost = share * principal * shock; currency split from Note 35.11 drawdowns
-- Source: fixed_rate_borrowings (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)
+- Source: fixed_rate_borrowings, rate_sens_100bp_filing (FY25 FS Note 46.1.2 p.192), debt_principal_total (31-Dec-25); credit_rate_shock_bp (ANALYST); debt_ccy_usd_m, debt_ccy_currency (FY25 FS Note 35.11 p.183)
 
 ## 11. Does Ma'aden hedge that with interest rate swaps?
 

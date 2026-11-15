@@ -54,7 +54,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 
 2026 capex guidance (SAR 15,500m) sits about 10% below the 3.0x breakeven of SAR 17,113m.
 
-**Rate sensitivity.** +100 bp on the floating share costs SAR 228.9m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,861. Applied to all debt it would be 16,755.
+**Rate sensitivity.** +100 bp on the floating share costs SAR 228.9m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,861. Applied to all debt it would be 16,755. The company's own +100 bp figure (FS Note 46.1.2) is SAR 333.83m, 1.46% of year-end variable borrowings and more than 1% of all principal (325.29); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
 
 **Maturity wall.** 23.4% of principal falls due in 2030.
 
@@ -145,7 +145,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25; the H1-26 interim is in `source/` but not ingested. The reported-basis leverage divides Dec-25 net debt by LTM-to-Jun-26 EBITDA, a period mismatch.
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git 5cb0f31)
+### Results (seed 42, git ddcbc67)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
