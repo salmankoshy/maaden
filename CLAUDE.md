@@ -23,6 +23,6 @@ Full plan: see [maaden-build-plan.md](maaden-build-plan.md).
 
 **Floor scope** (~25 hrs): Al + DAP stochastic (GBM), gold held at LTM, 3-yr horizon, quarterly LTM leverage test, 2 policies (none, collar), antithetic, 6-page report.
 
-Current phase: Phase 1b done (v0.1); credit-core Tiers 1-3 on branch credit-core, ahead of plan order by owner decision.
+Current phase: final build on branch `final` (credit-core integrated; pass-through axis 0.5-1.0; audit, reproducibility check and deliverables done per docs/FINAL_PLAN.md). Owner review pending: see FINAL_REPORT.md for open decisions and checklist. Not tagged.
 
 Commands: pytest; python scripts/run_all.py (cached overnight items); python scripts/run_all.py --full (recomputes them)

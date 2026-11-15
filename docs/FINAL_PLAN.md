@@ -113,12 +113,12 @@ All numbers are injected by generator scripts from `results/*.json`; a test reso
 - `source/` is present (note 3): the auditor checks every sourced row it can locate against the PDF page cited and reports matches, mismatches and rows it could not locate.
 
 ### H. Reproducibility (0.5 h)
-- [ ] `git clone` branch `final` into the session scratch directory, fresh venv, `pytest`, `run_all.py --full`.
+- [x] `git clone` branch `final` into the session scratch directory, fresh venv, `pytest`, `run_all.py --full`. **Done:** all JSON, CSV and xlsx identical (excluding `git_hash`); 6 PNGs had a stale title label in the repo and were refreshed from the clone; rerun at 57c97ea also identical. Details in `FINAL_REPORT.md`.
 - Accept: every JSON and CSV identical to the committed ones excluding `git_hash` and timestamps; PNG hashes compared and reported; xlsx compared by cell values. Differences listed, not hidden.
 
 ### I. FINAL_REPORT.md (0.5 h)
-- [ ] What changed vs credit-core; headline numbers with CIs at the three betas; open decisions; your checklist (verify inputs against PDFs including Note 35.11, open the Excel file once, rewrite first-person prose, record video, export transcripts, submit, tag).
-- [ ] Update `CLAUDE.md` current-phase line.
+- [x] What changed vs credit-core; headline numbers with CIs at the three betas; open decisions; your checklist (verify inputs against PDFs including Note 35.11, open the Excel file once, rewrite first-person prose, record video, export transcripts, submit, tag).
+- [x] Update `CLAUDE.md` current-phase line.
 
 ## Hard rules carried into execution
 Work only in this folder (plus the scratch clone for H). No push, tag, branch switch, reset or delete. Inputs only from `inputs/` and `source/` with source and page; web-sourced rows carry URL and retrieval date. No literals in `src/`. Seed 42. CI on every simulation estimate. NumPy exponential uses scale = mean. Commit only with pytest green. Three failures on an item: log in `FINAL_REPORT.md` and move on.
