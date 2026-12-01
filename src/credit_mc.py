@@ -217,6 +217,14 @@ def headline(E, inp, model, breakevens):
     return out
 
 
+def ebitda_pct_ci(E, model, a=None):
+    """Pair-bootstrap percentile CIs for the EBITDA percentiles by year (F8): {pX: [[lo, hi] per year]}."""
+    from src.ci_utils import pair_boot_percentiles_ci
+    a = a or Assumptions()
+    lo, hi = pair_boot_percentiles_ci(E, model["ebitda_pct"], int(a.num("on_tail_n_boot")), model["seed"], a.num("on_ci_tail"))
+    return {f"p{q:g}": [[float(l), float(h)] for l, h in zip(lo[i], hi[i])] for i, q in enumerate(model["ebitda_pct"])}
+
+
 def results(inp, breakevens, a=None, model=None):
     model = model or load_model(a)
     _, E = make_paths(inp, model)
@@ -229,7 +237,9 @@ def results(inp, breakevens, a=None, model=None):
         "one_year_ebitda_sd_first_order": dict(zip(COMMODITIES, model["sens"] * model["p0"] * model["sigma"])),
         "corporate_gap": model["corporate"],
         "ebitda_percentiles": {f"p{q:g}": v.tolist() for q, v in zip(model["ebitda_pct"], pct)},
+        "ebitda_percentiles_ci": ebitda_pct_ci(E, model, a),
         "share_paths_ebitda_nonpositive": float((E <= 0).any(axis=1).mean()),
+        "share_paths_ebitda_nonpositive_ci": pair_ci((E <= 0).any(axis=1), model["z"]),
         "capex_grid": capex_table(E, inp, model),
         "headline": headline(E, inp, model, breakevens),
         "funding_gap_at_guidance": pair_ci(

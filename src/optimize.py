@@ -100,6 +100,11 @@ def breach_ucb(w, cfg, capex, inp, roic, lag, x, z):
     return credit_mc.pair_ci(policy_sim.breach(run(w, cfg, capex, inp, roic, lag), x), z)["hi"]
 
 
+def breach_lcb(w, cfg, capex, inp, roic, lag, x, z):
+    """Lower end of the same CI. The frontier at the LCB is the other end of s*'s sampling range (F8)."""
+    return credit_mc.pair_ci(policy_sim.breach(run(w, cfg, capex, inp, roic, lag), x), z)["lo"]
+
+
 def path_cost(w, cfg, capex, inp, roic, lag):
     """Per-path SAR m a year: expected-value cost of the hedge (negative P&L), EBITDA forgone, and extra interest caused by
     the swap, measured against the same config unswapped. Lower debt from deferring is not credited here."""

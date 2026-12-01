@@ -108,3 +108,42 @@ def test_named_rows_match_grid_rule(ctx):
         assert rows[name]["any_year_high"]["p"] == pytest.approx((credit.waterfall(E, c["capex"], inp)["L"] > x).any(axis=1).mean())
     ps = [rows[n]["any_year_high"]["p"] for n in sorted(cases, key=lambda n: cases[n]["capex"])]
     assert ps == sorted(ps)
+
+
+# --- item 5: pair-based CIs ---------------------------------------------------------------------------------
+
+def test_pair_boot_quantile_ci_brackets_and_handles_inf():
+    from src import ci_utils
+    rng = np.random.default_rng(0)
+    z = rng.standard_normal(5000)
+    x = np.concatenate([z, -z])
+    lo, hi = ci_utils.pair_boot_quantile_ci(x, 0.95, 300, 1, 0.025)
+    assert lo < 1.6449 < hi and hi - lo < 0.2
+    x_inf = x.copy()
+    x_inf[np.argsort(x)[-800:]] = np.inf  # 8% of the sample infinite: the 95% quantile is +inf
+    assert ci_utils.pair_boot_quantile_ci(x_inf, 0.95, 50, 1, 0.025) == [np.inf, np.inf]
+
+
+def test_pair_bootstrap_wider_than_iid_when_pairs_correlate():
+    """Duplicated pairs carry half the information of 2n independent draws; the pair bootstrap must see that."""
+    from src import ci_utils, tail
+    rng = np.random.default_rng(3)
+    u = rng.standard_normal(4000)
+    x = np.concatenate([u, u])  # perfectly positively correlated 'pairs'
+    lo, hi = ci_utils.pair_boot_quantile_ci(x, 0.95, 400, 2, 0.025)
+    ilo, ihi = tail.order_stat_ci(x, 0.95, 1.96)
+    assert (hi - lo) > 1.2 * (ihi - ilo)
+
+
+def test_vrf_ci_contains_point_and_shrinks_with_df():
+    from src import ci_utils
+    lo1, hi1 = ci_utils.vrf_ci(2.0, 100, 1.0, 50, 0.025)
+    lo2, hi2 = ci_utils.vrf_ci(2.0, 10000, 1.0, 5000, 0.025)
+    assert lo1 < 4.0 < hi1 and lo2 < 4.0 < hi2 and (hi2 - lo2) < (hi1 - lo1)
+
+
+def test_chi2_n_range_brackets_point():
+    from src import ci_utils
+    from src.credit_analysis import required_n
+    lo, hi = ci_utils.chi2_n_range(0.25, 99, 1.96, 0.01, 0.025)
+    assert lo <= required_n(0.25, 1.96, 0.01) <= hi

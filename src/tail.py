@@ -1,7 +1,7 @@
 """Tail metrics on simulated leverage and cash flow, and the reverse stress test."""
 import numpy as np
 
-from src import credit
+from src import ci_utils, credit, credit_mc
 
 
 def var_order(x, q):
@@ -81,21 +81,30 @@ def capex_row(E, capex, inp, settings):
     nd_fy25 = (w["D"][:, -1] - inp["cash"] - inp["time_deposits"]) / inp["ebitda"]
     cum_fcf = w["fcf"].sum(axis=1)
     z, nb, seed = settings["z"], settings["n_boot"], settings["seed"]
+    tl = settings["tail"]
     es_stat = lambda v: expected_shortfall(v, q)
     es_capped_se, es_capped_ci = pair_bootstrap_ci(capped, es_stat, nb, seed, z)
     h = reverse_stress(E, capex, inp, settings["x_stress"], settings["tol"])
+    pq = lambda v, p: ci_utils.pair_boot_quantile_ci(v, p, nb, seed, tl)
     return {
         "capex": float(capex),
-        "covenant_level_q95_max_L": var_order(max_l, q), "covenant_level_q95_ci": order_stat_ci(max_l, q, z),
-        "var95_L2030": var_order(l30, q), "es95_L2030_uncapped": expected_shortfall(l30, q),
-        "share_L2030_infinite": float(np.isinf(l30).mean()),
+        # F7: quantile CIs resample antithetic pairs (percentile bootstrap); the iid order-statistic interval is kept for comparison
+        "covenant_level_q95_max_L": var_order(max_l, q), "covenant_level_q95_ci": pq(max_l, q),
+        "covenant_level_q95_ci_iid_orderstat": order_stat_ci(max_l, q, z),
+        "var95_L2030": var_order(l30, q), "var95_L2030_ci": pq(l30, q), "es95_L2030_uncapped": expected_shortfall(l30, q),
+        "share_L2030_infinite": float(np.isinf(l30).mean()), "share_L2030_infinite_ci": credit_mc.pair_ci(np.isinf(l30), z),
         "es95_L2030_capped": expected_shortfall(capped, q), "es95_L2030_capped_se": es_capped_se,
-        "es95_L2030_capped_ci": es_capped_ci, "var95_L2030_capped": var_order(capped, q),
+        "es95_L2030_capped_ci": es_capped_ci, "var95_L2030_capped": var_order(capped, q), "var95_L2030_capped_ci": pq(capped, q),
         "es95_nd2030_over_fy25_ebitda": expected_shortfall(nd_fy25, q),
-        "cfar_p5_cumulative_fcf": float(var_order(cum_fcf, 1 - q)), "cfar_ci": order_stat_ci(cum_fcf, 1 - q, z),
-        "mean_cumulative_fcf": float(cum_fcf.mean()),
+        "es95_nd2030_over_fy25_ebitda_ci": ci_utils.pair_boot_ci(nd_fy25, es_stat, nb, seed, tl),
+        "cfar_p5_cumulative_fcf": float(var_order(cum_fcf, 1 - q)), "cfar_ci": pq(cum_fcf, 1 - q),
+        "cfar_ci_iid_orderstat": order_stat_ci(cum_fcf, 1 - q, z),
+        "mean_cumulative_fcf": float(cum_fcf.mean()), "mean_cumulative_fcf_ci": ci_utils.mean_ci(cum_fcf, z),
         "reverse_stress_flat": float(reverse_stress(inp["ebitda"], capex, inp, settings["x_stress"], settings["tol"])[0]),
         "reverse_stress_path_p5": float(np.percentile(h, 5)), "reverse_stress_path_median": float(np.median(h)),
+        "reverse_stress_path_p5_ci": ci_utils.pair_boot_ci(h, lambda v: np.percentile(v, 5), nb, seed, tl),
+        "reverse_stress_path_median_ci": ci_utils.pair_boot_ci(h, np.median, nb, seed, tl),
         "share_paths_breach_without_haircut": float((h == 0).mean()),
-        "breach_curve": breach_curve(max_l, settings["xs"]),
+        "share_paths_breach_without_haircut_ci": credit_mc.pair_ci(h == 0, z),
+        "breach_curve": breach_curve(max_l, settings["xs"]), "breach_curve_ci": ci_utils.curve_ci(max_l, settings["xs"], z),
     }

@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import backtest, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail, vr_summary  # noqa: E402
+from src import backtest, ci_utils, collar, corporate, credit, credit_mc, disruption, importance, options, ou, optimize, overnight_plots as op, policy_sim, rates, tail, vr_summary  # noqa: E402
 from src.inputs import Assumptions, load_prices, period_months  # noqa: E402
 from src.report_utils import load_items, out_root, save_item, set_out_dir_from_argv  # noqa: E402
 
@@ -32,6 +32,19 @@ def ctx():
     return a, inp, model, grid
 
 
+def flat_row(r):
+    """CSV-friendly row: nested CI dicts become key_field columns, [lo, hi] CI pairs become key_lo / key_hi."""
+    out = {}
+    for k, v in r.items():
+        if isinstance(v, dict):
+            out.update({f"{k}_{k2}": v2 for k2, v2 in v.items() if not isinstance(v2, (dict, list))})
+        elif isinstance(v, (list, tuple)) and len(v) == 2 and "_ci" in k:
+            out[f"{k}_lo"], out[f"{k}_hi"] = v
+        else:
+            out[k] = v
+    return out
+
+
 def table(rows, name):
     TAB.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(TAB / name, index=False, lineterminator="\n")
@@ -42,12 +55,13 @@ def q2_tail():
     _, E = credit_mc.make_paths(inp, model)
     xs = model["curve_x"]
     st = {"q": a.num("on_tail_q"), "cap": a.num("on_tail_cap_x"), "z": model["z"], "n_boot": int(a.num("on_tail_n_boot")),
-          "seed": model["seed"], "x_stress": inp["thresholds"]["high"], "tol": a.num("on_tail_tol"), "xs": xs}
+          "seed": model["seed"], "x_stress": inp["thresholds"]["high"], "tol": a.num("on_tail_tol"), "xs": xs,
+          "tail": a.num("on_ci_tail")}
     rows = [tail.capex_row(E, c, inp, st) for c in grid]
     closed = tail.reverse_stress_year1_closed_form(inp["ebitda"], inp, inp["thresholds"]["high"])
     save("q2_tail", {"x_grid": xs, "q": st["q"], "cap_x": st["cap"], "n_paths": model["n_paths"], "rows": rows,
                           "reverse_stress_zero_capex_closed_form": closed})
-    table([{k: v for k, v in r.items() if k != "breach_curve"} for r in rows], "q2_tail_metrics.csv")
+    table([flat_row({k: v for k, v in r.items() if k not in ("breach_curve", "breach_curve_ci")}) for r in rows], "q2_tail_metrics.csv")
     table([{"capex": r["capex"], **{f"x{x:.2f}": p for x, p in zip(xs, r["breach_curve"])}} for r in rows], "q2_breach_surface.csv")
     op.tail_figure(rows, xs, inp["capex_guidance"], FIG / "q2_tail.png", [float(v) for v in a.list("on_tail_figure_capex")])
 
@@ -66,11 +80,12 @@ def q3_corporate():
         base = (credit.waterfall(E, c, inp)["L"] > x).any(axis=1)
         alt = (credit.waterfall(E_alt, c, inp)["L"] > x).any(axis=1)
         rows.append({"capex": float(c), "p_fixed": float(base.mean()), "p_resampled": float(alt.mean()),
+                     "p_fixed_ci": credit_mc.pair_ci(base, z), "p_resampled_ci": credit_mc.pair_ci(alt, z),
                      **{f"diff_{k}": v for k, v in credit_mc.pair_diff_ci(alt, base, z).items()}})
     save("q3_corporate", {"quarters": quarters, "quarterly_gaps": q, "fixed_gap": model["corporate"],
                                "annual_mean_implied": q.mean() * a.num("on_quarters_per_year"),
                                "annual_gap_mean": gaps.mean(), "annual_gap_sd": gaps.std(), "threshold": x, "rows": rows})
-    table(rows, "q3_corporate.csv")
+    table([flat_row(r) for r in rows], "q3_corporate.csv")
     op.corporate_figure(rows, x, inp["capex_guidance"], FIG / "q3_corporate.png")
 
 
@@ -114,14 +129,19 @@ def q5_ou():
             row[f"diff_{spec}"] = credit_mc.pair_diff_ci(flags, base, z)
         rows.append(row)
     xs = model["curve_x"]
-    curve = {}
+    curve, curve_ci = {}, {}
     for c in (float(v) for v in a.list("on_curve_capex_points")):
-        curve[str(c)] = {"gbm": [float((credit.waterfall(E_gbm, c, inp)["L"].max(axis=1) > v).mean()) for v in xs]}
-        for spec in ("c", "hat"):
-            curve[str(c)][f"ou_{spec}"] = [float((credit.waterfall(Es[spec], c, inp)["L"].max(axis=1) > v).mean()) for v in xs]
-    pct = {k: np.percentile(E, model["ebitda_pct"], axis=0)[:, -1].tolist() for k, E in (("gbm", E_gbm), ("ou_c", Es["c"]), ("ou_hat", Es["hat"]))}
+        ml = {"gbm": credit.waterfall(E_gbm, c, inp)["L"].max(axis=1)}
+        ml.update({f"ou_{spec}": credit.waterfall(Es[spec], c, inp)["L"].max(axis=1) for spec in ("c", "hat")})
+        curve[str(c)] = {k: [float((v > xv).mean()) for xv in xs] for k, v in ml.items()}
+        curve_ci[str(c)] = {k: ci_utils.curve_ci(v, xs, z) for k, v in ml.items()}
+    paths3 = (("gbm", E_gbm), ("ou_c", Es["c"]), ("ou_hat", Es["hat"]))
+    pct = {k: np.percentile(E, model["ebitda_pct"], axis=0)[:, -1].tolist() for k, E in paths3}
+    nb, tl = int(a.num("on_tail_n_boot")), a.num("on_ci_tail")
+    pct_ci = {k: [list(v) for v in zip(*ci_utils.pair_boot_percentiles_ci(E[:, -1], model["ebitda_pct"], nb, model["seed"], tl))] for k, E in paths3}
     save("q5_ou", {"threshold": x, "fit": specs, "half_life_bootstrap_months_kendall": boot, "rows": rows, "x_grid": xs,
-                        "breach_curves": curve, "ebitda_2030_p5_p50_p95": pct,
+                        "breach_curves": curve, "breach_curves_ci": curve_ci, "ebitda_2030_p5_p50_p95": pct,
+                        "ebitda_2030_p5_p50_p95_ci": pct_ci,
                         "cpi_note": "Oct-2025 log-interpolated; fit window ends Sep-2026 (last CPI)"})
     table([{"capex": r["capex"], "p_gbm": r["p_gbm"]["p"], "p_ou_kendall": r["p_ou_c"]["p"], "p_ou_raw_phi": r["p_ou_hat"]["p"],
             "diff_kendall": r["diff_c"]["diff"], "diff_kendall_lo": r["diff_c"]["lo"], "diff_kendall_hi": r["diff_c"]["hi"],
@@ -160,9 +180,14 @@ def q6_backtest():
     for c in credit_mc.COMMODITIES:
         f = backtest.fan(data[c].values[idx_fit - window:idx_fit + 1], real[c].values[idx_fit - window:idx_fit + 1], defl, len(fut), z, low, high)
         act = fut[c].values
-        hit = lambda lo, hi: float(((act >= np.array(lo)) & (act <= np.array(hi))).mean())
-        fans[c] = {**f, "actual": act.tolist(), "dates": [str(d)[:7] for d in fut.index.values],
-                   "share_months_inside_gbm": hit(f["gbm_lo"], f["gbm_hi"]), "share_months_inside_ou": hit(f["ou_lo"], f["ou_hi"])}
+        inside = lambda lo, hi: ((act >= np.array(lo)) & (act <= np.array(hi))).astype(float)
+        fans[c] = {**f, "actual": act.tolist(), "dates": [str(d)[:7] for d in fut.index.values]}
+        for m in ("gbm", "ou"):
+            v = inside(f[f"{m}_lo"], f[f"{m}_hi"])
+            se = backtest.newey_west_se(v, h - 1)  # consecutive months of one fan are autocorrelated (F8)
+            fans[c][f"share_months_inside_{m}"] = float(v.mean())
+            fans[c][f"share_months_inside_{m}_ci"] = [float(max(v.mean() - zc * se, 0.0)), float(min(v.mean() + zc * se, 1.0))]
+            fans[c][f"share_months_inside_{m}_count"] = [int(v.sum()), len(v)]
     save("q6_backtest", {"target_coverage": high - low, "window_months": window, "horizon_months": h, "rolling": overall,
                               "fit_on_pre_2020": fans, "newey_west_lags": h - 1})
     table(rows, "q6_coverage.csv")
@@ -257,12 +282,15 @@ def q9_deferral():
                     forgone = sim["ebitda_forgone"].mean(axis=1)
                     rows.append({"capex": float(c), "trigger": float(tr), "defer": float(f), "roic": float(roic), "p": float(flags.mean()),
                                  "base_p": float(base.mean()), **credit_mc.pair_diff_ci(flags, base, z),
+                                 "p_ci": credit_mc.pair_ci(flags, z), "base_p_ci": credit_mc.pair_ci(base, z),
                                  "ebitda_forgone_per_year": credit_mc.pair_ci_mean(forgone, z),
                                  "mean_backlog_2030": float(sim["backlog"][:, -1].mean()),
-                                 "share_paths_backlog_2030": float((sim["backlog"][:, -1] > 0).mean())})
+                                 "mean_backlog_2030_ci": credit_mc.pair_ci_mean(sim["backlog"][:, -1], z),
+                                 "share_paths_backlog_2030": float((sim["backlog"][:, -1] > 0).mean()),
+                                 "share_paths_backlog_2030_ci": credit_mc.pair_ci(sim["backlog"][:, -1] > 0, z)})
     save("q9_deferral", {"threshold": x, "lag_years": lag, "rows": rows,
                               "caveat": "Backlog unspent at 2030 flatters 2030 debt; the mean is reported per row."})
-    table([{k: (v if not isinstance(v, dict) else v["mean"]) for k, v in r.items()} for r in rows], "q9_deferral.csv")
+    table([flat_row({k: (v["mean"] if isinstance(v, dict) and not k.endswith("_ci") else v) for k, v in r.items()}) for r in rows], "q9_deferral.csv")
     op.deferral_figure(rows, inp["capex_guidance"], x, FIG / "q9_deferral.png")
 
 
@@ -287,13 +315,15 @@ def q10_disruption():
             for law in laws:
                 for h in hairs:
                     lost = disruption.lost_ebitda(P, model, drawn, lam, m, law, h, T, mpy)
+                    lost_ci = credit_mc.pair_ci_mean(lost.mean(axis=1), z)  # outage draws are per path; pair means are still iid units
                     for c in grid:
                         flags = (credit.waterfall(E - lost, c, inp)["L"] > x).any(axis=1)
                         rows.append({"capex": float(c), "lambda": lam, "mean_months": m, "law": law, "haircut": h, "p": float(flags.mean()),
-                                     **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean())})
+                                     **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean()),
+                                     "p_ci": credit_mc.pair_ci(flags, z), "lost_per_year_ci": lost_ci})
     save("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "citations": "inputs/disruption_events.csv (Tanker War 1981-88, Red Sea 2023-25, Hormuz 2026); events justify ranges, not a fitted frequency",
                                  "basis": "Revenue lost at realized price, costs fixed. Grid is scenario, not a calibrated frequency."})
-    table(rows, "q10_disruption.csv")
+    table([flat_row(r) for r in rows], "q10_disruption.csv")
     op.disruption_figure(rows, inp["capex_guidance"], x, FIG / "q10_disruption.png")
 
 
@@ -336,6 +366,7 @@ def q11_rates():
             flags = policy_sim.breach(sim, x)
             extra = (sim["interest"] - float_sim["interest"]).mean(axis=1)
             rows.append({"capex": float(c), "swap_share": h, "p": float(flags.mean()), "p_constant_rate": float(base_flags.mean()),
+                         "p_ci": credit_mc.pair_ci(flags, z), "p_constant_rate_ci": credit_mc.pair_ci(base_flags, z),
                          "vs_constant": credit_mc.pair_diff_ci(flags, base_flags, z), "vs_unswapped": credit_mc.pair_diff_ci(flags, float_flags, z),
                          "extra_interest_per_year": credit_mc.pair_ci_mean(extra, z)})
     dc = credit.debt_currency(a)
@@ -347,7 +378,8 @@ def q11_rates():
     table([{"capex": r["capex"], "swap_share": r["swap_share"], "p": r["p"], "p_constant_rate": r["p_constant_rate"], "vs_constant": r["vs_constant"]["diff"],
             "vs_constant_lo": r["vs_constant"]["lo"], "vs_constant_hi": r["vs_constant"]["hi"], "vs_unswapped": r["vs_unswapped"]["diff"], "vs_unswapped_lo": r["vs_unswapped"]["lo"],
             "vs_unswapped_hi": r["vs_unswapped"]["hi"], "extra_interest": r["extra_interest_per_year"]["mean"], "extra_interest_lo": r["extra_interest_per_year"]["lo"],
-            "extra_interest_hi": r["extra_interest_per_year"]["hi"]} for r in rows], "q11_rates.csv")
+            "extra_interest_hi": r["extra_interest_per_year"]["hi"], "p_lo": r["p_ci"]["lo"], "p_hi": r["p_ci"]["hi"],
+            "p_constant_rate_lo": r["p_constant_rate_ci"]["lo"], "p_constant_rate_hi": r["p_constant_rate_ci"]["hi"]} for r in rows], "q11_rates.csv")
     op.rates_figure(rows, inp["capex_guidance"], x, FIG / "q11_rates.png")
 
 
@@ -387,7 +419,10 @@ def q12_optimize():
         costs, parts = zip(*[optimize.path_cost(w, cfg, c, inp, roic, lag) for cfg in cfgs])
         Y = np.column_stack([optimize.pair_means(v) for v in costs]) * pts / fy25
         kn_breach = optimize.kn(flags * pts, alpha, delta_pts, int(a.num("on_opt_kn_n0_breach")))
-        row = {"capex": float(c), "p": ps.tolist(), "ucb": ucb.tolist(), "cost_pct_fy25_ebitda": Y.mean(axis=0).tolist(),
+        y_se = Y.std(axis=0, ddof=1) / np.sqrt(len(Y))  # Y rows are antithetic pair means
+        row = {"capex": float(c), "p": ps.tolist(), "ucb": ucb.tolist(), "lcb": [v["lo"] for v in cis],
+               "cost_pct_fy25_ebitda": Y.mean(axis=0).tolist(),
+               "cost_pct_fy25_ebitda_ci": [[float(m - zc * s), float(m + zc * s)] for m, s in zip(Y.mean(axis=0), y_se)],
                "lowest_breach_kn": {**kn_breach, "config": optimize.label(cfgs[kn_breach["best"]]), "p": float(ps[kn_breach["best"]])}, "by_limit": {}}
         for lim in limits:
             feas = np.flatnonzero(ucb <= lim)
@@ -411,6 +446,11 @@ def q12_optimize():
         for name, wd in worlds.items():
             for lim in limits:
                 row[f"{name}_{lim}"] = optimize.frontier(lambda c: optimize.breach_ucb(wd, cfg, c, inp, roic, lag, x, zc), lo, hi, lim, tol)
+                if name == "gbm":  # F8: sampling range of s*, from the point estimate and the LCB on the same draws
+                    row[f"{name}_{lim}_range"] = {
+                        "ucb": row[f"{name}_{lim}"],
+                        "point": optimize.frontier(lambda c: optimize.breach_p(wd, cfg, c, inp, roic, lag, x), lo, hi, lim, tol),
+                        "lcb": optimize.frontier(lambda c: optimize.breach_lcb(wd, cfg, c, inp, roic, lag, x, zc), lo, hi, lim, tol)}
         star = row["gbm_" + str(a.num("on_opt_limit"))]
         if star is None:
             row["validation"] = None
@@ -442,7 +482,7 @@ def q12_optimize():
                                "configs": [{**c, "label": optimize.label(c)} for c in cfgs], "selection": selection, "frontier": front, "breach_at_zero_capex_fresh": p0_rows,
                                "formula_source": "Kim and Nelson (2001) standard formulas; not checked against L15, which is not in the repo.",
                                "cost_note": "Hedge cost under zero-drift P is zero by construction, so hedging looks free apart from noise. No fees, margin or credit charge."})
-    table([{k: v for k, v in r.items() if k != "validation"} | ({"fresh_p": r["validation"]["fresh_stream"]["p"], "fresh_lo": r["validation"]["fresh_stream"]["lo"], "fresh_hi": r["validation"]["fresh_stream"]["hi"], "s_star_2n": r["validation"]["s_star_at_2n"]} if r["validation"] else {}) for r in front], "q12_frontier.csv")
+    table([flat_row({k: v for k, v in r.items() if k != "validation"}) | ({"fresh_p": r["validation"]["fresh_stream"]["p"], "fresh_lo": r["validation"]["fresh_stream"]["lo"], "fresh_hi": r["validation"]["fresh_stream"]["hi"], "s_star_2n": r["validation"]["s_star_at_2n"]} if r["validation"] else {}) for r in front], "q12_frontier.csv")
     op.frontier_figure(front, limits, inp["capex_guidance"], FIG / "q12_frontier.png")
 
 
@@ -453,35 +493,40 @@ def q13_variance_reduction():
     caps = [float(v) for v in a.list("on_vr_capex")]
     Z_a, E_a = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 5000)
     _, E_p = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 6000, antithetic=False)
-    _, E_q = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 7000, antithetic=False)
+    Z_q, E_q = credit_mc.make_paths(inp, model, n_paths=n, seed=model["seed"] + 7000, antithetic=False)
+    tl = a.num("on_ci_tail")
+    df_iid, df_pair = n - 1, n // 2 - 1
     breach = lambda E, c, extra=0.0: (credit.waterfall(E + extra, c, inp)["L"] > x).any(axis=1)
     iid = lambda f: float(f.std(ddof=1) / np.sqrt(len(f)))
     rows = []
     for c in caps:
         f_a, f_p = breach(E_a, c), breach(E_p, c)
-        rows.append(vr_summary.row("antithetic", f"P(max L > {x:g}x), capex {c:.0f}", n, iid(f_p), credit_mc.pair_ci(f_a, z)["se"], "fresh run, equal n"))
+        rows.append(vr_summary.row("antithetic", f"P(max L > {x:g}x), capex {c:.0f}", n, iid(f_p), credit_mc.pair_ci(f_a, z)["se"], "fresh run, equal n",
+                                   df_iid, df_pair, tl))
     st = collar.strikes(a, inp, model, model["p0"][credit_mc.COMMODITIES.index("aluminum")])
     P_a = credit_mc.simulate_prices(Z_a, model)
     cash = collar.hedge_cash(P_a, model, st["floor_ratio"], st["call_ratio"], a.num("on_vr_collar_ratio"))
+    cash_q = collar.hedge_cash(credit_mc.simulate_prices(Z_q, model), model, st["floor_ratio"], st["call_ratio"], a.num("on_vr_collar_ratio"))
     for c in caps:
         lo, hi = breach(E_a, c), breach(E_a, c + a.num("on_capex_step"))
         indep = vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(breach(E_q, c + a.num("on_capex_step"))))
         rows.append(vr_summary.row("CRN", f"P difference, capex {c + a.num('on_capex_step'):.0f} vs {c:.0f}", n, indep, credit_mc.pair_diff_ci(hi, lo, z)["se"],
-                                   "same draws vs two independent iid streams"))
+                                   "same draws vs two independent iid streams", df_iid, df_pair, tl))
         h = breach(E_a, c, cash)
-        rows.append(vr_summary.row("CRN", f"P difference, 50% collar vs none, capex {c:.0f}", n, vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(h)),
-                                   credit_mc.pair_diff_ci(h, lo, z)["se"], "same draws vs independent streams (hedged SE from the antithetic run, treated as iid)"))
+        # F7: the "without" SE uses two independent iid streams (unhedged E_p, hedged E_q with its own prices), not the antithetic run
+        rows.append(vr_summary.row("CRN", f"P difference, 50% collar vs none, capex {c:.0f}", n, vr_summary.independent_diff_se(iid(breach(E_p, c)), iid(breach(E_q, c, cash_q))),
+                                   credit_mc.pair_diff_ci(h, lo, z)["se"], "same draws vs two independent iid streams", df_iid, df_pair, tl))
     q8 = load_items()["q8_asian"]
     for leg in ("put", "call"):
         rows.append(vr_summary.row("control variate", f"Asian {leg} price, geometric control", int(a.num("on_asian_price_n")), q8[leg]["plain_se"], q8[leg]["cv_se"],
-                                   "overnight.q8_asian, same draws"))
+                                   "overnight.q8_asian, same draws", int(a.num("on_asian_price_n")) - 1, int(a.num("on_asian_price_n")) - 2, tl))
     q4 = load_items()["q4_importance"]
     for r in q4["rows_x3"]:
-        rows.append(vr_summary.row("importance sampling", f"P(max L > 3x), capex {r['capex']:.0f}", r["n"], r["crude"]["se"], r["is"]["se"], "overnight.q4_importance.rows_x3"))
+        rows.append(vr_summary.row("importance sampling", f"P(max L > 3x), capex {r['capex']:.0f}", r["n"], r["crude"]["se"], r["is"]["se"], "overnight.q4_importance.rows_x3", r["n"] - 1, r["n"] - 1, tl))
     cf = q4["conforming_case_x5_capex0"]
-    rows.append(vr_summary.row("importance sampling", f"P(max L > {cf['x']:g}x), capex 0", cf["n"], cf["crude"]["se"], cf["is"]["se"], "overnight.q4_importance.conforming_case_x5_capex0"))
+    rows.append(vr_summary.row("importance sampling", f"P(max L > {cf['x']:g}x), capex 0", cf["n"], cf["crude"]["se"], cf["is"]["se"], "overnight.q4_importance.conforming_case_x5_capex0", cf["n"] - 1, cf["n"] - 1, tl))
     save("q13_variance_reduction", {"rows": rows, "note": "SE with vs without at equal n. Antithetic SE uses pair means; iid SE uses an independent non-antithetic stream. CRN rows compare paired SE with the SE of the same difference from independent streams."})
-    table(rows, "q13_variance_reduction.csv")
+    table([flat_row(r) for r in rows], "q13_variance_reduction.csv")
     op.vr_figure(rows, FIG / "q13_variance_reduction.png")
 
 

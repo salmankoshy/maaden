@@ -6,7 +6,7 @@ from scipy import stats
 from statsmodels.stats.diagnostic import lilliefors
 from statsmodels.tsa.stattools import adfuller
 
-from src import credit, credit_mc
+from src import ci_utils, credit, credit_mc
 from src.inputs import Assumptions, load_prices
 
 
@@ -15,7 +15,7 @@ def load_settings(a=None):
     return {"pilot_n": int(a.num("credit_oa_pilot_n")), "abs_error": a.num("credit_oa_abs_error"),
             "rel_error": a.num("credit_oa_rel_error"), "compare_capex": a.num("credit_oa_compare_capex"),
             "second_seed": int(a.num("credit_oa_second_seed")),
-            "replication_n": [int(x) for x in a.list("credit_oa_replication_n")]}
+            "replication_n": [int(x) for x in a.list("credit_oa_replication_n")], "tail": a.num("on_ci_tail")}
 
 
 def breach_flags(E, capex, inp, x):
@@ -41,7 +41,12 @@ def pilot_sample_size(inp, model, st, x):
             "abs_error": st["abs_error"], "rel_error": st["rel_error"], "z": z,
             "required_paths_iid": {"absolute": required_n(s2_iid, z, st["abs_error"]), "relative": required_n(s2_iid, z, rel_eps)},
             "required_paths_antithetic": {"absolute": 2 * required_n(s2_pair, z, st["abs_error"]),
-                                          "relative": 2 * required_n(s2_pair, z, rel_eps)}}
+                                          "relative": 2 * required_n(s2_pair, z, rel_eps)},
+            # F8: the pilot variance is itself an estimate; chi-square range of the required n (paths), 95%
+            "required_paths_iid_range": {"absolute": ci_utils.chi2_n_range(s2_iid, st["pilot_n"] - 1, z, st["abs_error"], st["tail"]),
+                                         "relative": ci_utils.chi2_n_range(s2_iid, st["pilot_n"] - 1, z, rel_eps, st["tail"])},
+            "required_paths_antithetic_range": {k: [2 * v for v in ci_utils.chi2_n_range(s2_pair, half - 1, z, e, st["tail"])]
+                                                for k, e in (("absolute", st["abs_error"]), ("relative", rel_eps))}}
 
 
 def variance_reduction_report(inp, model, st, x):
@@ -64,10 +69,12 @@ def variance_reduction_report(inp, model, st, x):
     return {"threshold": x, "n": n,
             "antithetic": {"capex": capex0, "p_antithetic": anti["p"], "se_antithetic": anti["se"],
                            "p_plain": float(np.mean(plain_flags)), "se_plain": plain_se,
-                           "variance_reduction_factor": (plain_se / anti["se"])**2},
+                           "variance_reduction_factor": (plain_se / anti["se"])**2,
+                           "variance_reduction_factor_ci": ci_utils.vrf_ci(plain_se, n - 1, anti["se"], half - 1, st["tail"])},
             "crn": {"capex_a": capex0, "capex_b": capex1, "difference_p": float(d.mean()), "se_crn_paired": crn_se,
                     "difference_p_independent": float(np.mean(b1_other) - anti["p"]), "se_independent": indep_se,
                     "variance_reduction_factor": (indep_se / crn_se)**2 if crn_se > 0 else None,
+                    "variance_reduction_factor_ci": ci_utils.vrf_ci(indep_se, half - 1, crn_se, half - 1, st["tail"]),
                     "ci_crn": [float(d.mean() - z * crn_se), float(d.mean() + z * crn_se)]}}
 
 

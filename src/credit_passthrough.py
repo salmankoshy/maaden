@@ -54,6 +54,7 @@ def block(E, inp, model, limits, breakevens):
         "frontier": {k: {str(lim): frontier_from_grid(grids[k], lim) for lim in limits} for k in inp["thresholds"]},
         "headline": credit_mc.headline(E, inp, model, breakevens),
         "ebitda_2030_p5_p50_p95": np.percentile(E[:, -1], model["ebitda_pct"]).tolist(),
+        "ebitda_2030_p5_p50_p95_ci": [v[-1] for v in credit_mc.ebitda_pct_ci(E, model).values()],
         "share_paths_ebitda_nonpositive": ci((E <= 0).any(axis=1), z),
         "one_year_ebitda_sd_first_order": dict(zip(credit_mc.COMMODITIES, model["sens"] * model["p0"] * model["sigma"])),
     }

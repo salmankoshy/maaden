@@ -382,3 +382,28 @@ Five flat annual capex levels for 2026-2030 are reported at each pass-through va
 | guidance (Q1-26 USD 4.2bn) | 15,750 | Q1-26 release p.3 |
 
 The run-rate simply doubles the half year. It ignores seasonality and the second-half commissioning of Phosphate 3, so it is a level, not a forecast. Each case is flat for five years, like the grid. Plain reason: the headline at guidance assumes more than twice the capex actually spent in FY25 and H1-26, so the reader needs both numbers side by side.
+
+## 61. Intervals on pair means everywhere (audit F7, F8)
+
+With antithetic pairs only the n/2 pair units are independent. This applies everywhere:
+- Proportions and means use the pair-mean normal interval, as before.
+- Quantiles and other non-linear statistics use a percentile bootstrap that resamples whole pairs (`src/ci_utils.py`, `on_tail_n_boot` = 200 draws, `on_ci_tail` = 2.5%). Unlike a normal interval, it stays valid when the sample holds +inf leverage.
+
+F7:
+- The Q2 covenant-level (q95 of max L) and CFaR intervals now use the pair bootstrap. The iid binomial order-statistic intervals are kept beside them (`*_ci_iid_orderstat`) for comparison.
+- In the Q13 collar CRN row, the "without" SE now comes from two independent iid streams, the hedged one with its own prices. Before, it treated the hedged antithetic run as iid.
+
+F8: every point estimate that was printed bare now has an interval next to it. Existing fields are unchanged; the intervals are added as `*_ci` keys. They cover:
+- Tier 2 EBITDA percentiles and the non-positive-EBITDA share;
+- v0.1 leverage and EBITDA percentiles;
+- all Q2 tail metrics and breach curves;
+- Q3, Q9, Q10 and Q11 proportions, Q9 backlog, Q10 lost EBITDA;
+- Q5 breach curves and EBITDA percentiles;
+- the Q6 2020-22 inside-band shares (Newey-West, 11 lags, because consecutive months of one fan are autocorrelated; the hit count is stored too);
+- the Q12 selection probabilities and costs;
+- every variance reduction factor (an approximate F interval on a ratio of variances; exact only for normal samples);
+- the Tier 2 pilot sample sizes (a chi-square range from the pilot variance).
+
+The Q12 frontier s* has no closed-form interval. Its sampling range is given instead by the same bisection on the point estimate and on the LCB (`gbm_<limit>_range`), like the Tier 2 frontier.
+
+Plain reason: a number without its precision cannot be compared with a limit, and treating paired draws as independent understates that precision.

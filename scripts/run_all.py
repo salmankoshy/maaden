@@ -11,8 +11,14 @@ sys.path.insert(0, str(ROOT))
 from src.report_utils import clean, git_hash, out_root, set_out_dir_from_argv  # noqa: E402
 set_out_dir_from_argv(sys.argv)
 
-from src import analysis, plots, simulate  # noqa: E402
+from src import analysis, ci_utils, plots, simulate  # noqa: E402
 import run_credit  # noqa: E402
+
+
+def pct_ci(x, qs, a):
+    """Pair-bootstrap percentile CIs (antithetic pairs resampled together), keyed like analysis.percentiles (F8)."""
+    lo, hi = ci_utils.pair_boot_percentiles_ci(x, qs, int(a.num("on_tail_n_boot")), int(a.num("sim_seed")), a.num("on_ci_tail"))
+    return {str(q): [float(l), float(h)] for q, l, h in zip(qs, lo, hi)}
 
 
 def main():
@@ -38,7 +44,9 @@ def main():
             "breach_annual_test": {n: analysis.p_hat(analysis.breach(L, cols_a, t), ci, k)
                                    for n, t in thresholds.items()},
             "leverage_month12_percentiles": analysis.percentiles(L[:, -1], qs),
+            "leverage_month12_percentiles_ci": pct_ci(L[:, -1], qs, a),
             "group_ltm_ebitda_month12_percentiles": analysis.percentiles(g[:, -1], qs),
+            "group_ltm_ebitda_month12_percentiles_ci": pct_ci(g[:, -1], qs, a),
             "jensen_month12": analysis.jensen(m["nd"], g[:, -1]),
             "current_leverage": cur[mode],
         }
