@@ -345,3 +345,9 @@ Rule of three: with antithetic pairs only the n/2 pair means are independent, so
 ## 56. +100bp: model against the company's figure
 
 The model charges 1% on year-end variable-rate borrowings (Note 46.1.2: 22,885.19), which is 228.85 a year. The company reports 333.83 for FY25 and 480.81 for FY24. No year-end balance reproduces those: they are 1.46% and 1.52% of variable borrowings and 1.03% and 1.33% of all principal. So the company's figure is not 100bp on year-end principal; it may use average or peak balances drawn during the year, or include rate-linked items other than borrowings, but the note does not say, so this is not reconciled. Plain reason: the model uses the balance a lender sees at the test date; the company's number is reported beside it (`rate_sensitivity_vs_filing`), and the all-debt shock in Tier 1 is the nearer bracket.
+
+## 57. Input verification (Dec 1 run): capex guidance kept at 15,500
+
+Every checklist row was checked against `source/` (`docs/input_verification.md`). All values match. Pages 128 and 131 of the Integrated Report have no text layer; they were rendered and read, and the cited pages are right. The sukuk row in Note 35.11 is labelled "(SAR)" in the PDF; it stays USD (Note 35.6(b): USD 1.5bn issue; the FY24 value equals SAR 3,500m / 3.75).
+
+Capex guidance: 15,500 cites the Q4/FY25 release, which is not in `source/`. The only in-repo source (Q1-26 release p.3) says "approximately $4.2 billion", which is 15,750 at the peg. Conservative choice: keep 15,500 as the base marker, so every existing result reproduces, and report 15,750 as a named case (row `capex_guidance_2026_usd`, item 4). Plain reason: a rounded "approximately" figure should not overwrite a cited exact one, and the gap (1.6%) is smaller than one capex grid step.
