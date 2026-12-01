@@ -54,6 +54,23 @@ def year_fractions(a=None):
     return [1 - len(period_months(H1)) / mpy] + [1.0] * (n - 1)
 
 
+CAPEX_LINES = ["capex_mine_properties", "capex_ppe", "capex_cwip", "capex_intangibles"]
+
+
+def named_capex_cases(a=None):
+    """Flat annual capex cases reported beside the grid (named_capex_cases row): {name: {capex, basis}}."""
+    a = a or Assumptions()
+    from src.inputs import period_months
+    h1 = sum(a.num(k, H1) for k in CAPEX_LINES)
+    annualize = a.num("months_per_year") / len(period_months(H1))
+    values = {"zero": (0.0, "no capex"),
+              "fy25_actual": (a.num("capex_total_fy25", FY), "FY25 additions, cash flow statement (IR p.131)"),
+              "h1_26_runrate": (h1 * annualize, f"H1-26 additions {h1:,.2f} x {annualize:g} (interim p.11)"),
+              "guidance": (a.num("capex_guidance_2026", "FY26"), "2026 guidance marker used in the base"),
+              "guidance_q1_usd": (a.sar_m("capex_guidance_2026_usd", "FY26"), "Q1-26 release: approximately USD 4.2bn at the peg")}
+    return {k: {"capex": values[k][0], "basis": values[k][1]} for k in a.list("named_capex_cases")}
+
+
 def h1_reanchor_inputs(inp, a=None):
     """Sensitivity: start from the 30-Jun-26 interim balance sheet and LTM-to-Q2-26 EBITDA instead of 31-Dec-25 / FY25.
     The first step is H2-26 (flows scaled by its year fraction); leverage tests stay at each 31 December. Rates, tax,

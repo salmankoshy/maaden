@@ -368,3 +368,17 @@ At FY25 prices that adds 540 rising to 1,944 SAR m a year by 2030, and 2030 leve
 Every Tier 2 block (beta 0.5 / 0.75 / 1.0 and the filing case) is rerun with the ramp on the same draws (`passthrough.p3_ramp`), with paired on-minus-off differences.
 
 Ramp off is the default and reproduces every earlier number exactly; tests check this. At beta 1.0 the ramp slightly raises zero-capex breach, because more tonnes means more DAP price exposure. Plain reason: the plant is inside the horizon and its capex is already in the numbers, so leaving out its EBITDA biases leverage up. Its size is not sourced, so it is a switch, not the base.
+
+## 60. Named capex cases beside the guidance marker
+
+Five flat annual capex levels for 2026-2030 are reported at each pass-through value and in the filing case, with the ramp off and on, on the same draws (`passthrough.named_capex`, `results/tables/credit_named_capex.csv`):
+
+| Case | SAR m | Source |
+|---|---|---|
+| zero | 0 | none |
+| FY25 actual | 6,907.88 | IR p.131 |
+| H1-26 run-rate | 7,527.22 | interim p.11 additions 3,763.61 x 12/6 |
+| guidance | 15,500 | the base marker |
+| guidance (Q1-26 USD 4.2bn) | 15,750 | Q1-26 release p.3 |
+
+The run-rate simply doubles the half year. It ignores seasonality and the second-half commissioning of Phosphate 3, so it is a level, not a forecast. Each case is flat for five years, like the grid. Plain reason: the headline at guidance assumes more than twice the capex actually spent in FY25 and H1-26, so the reader needs both numbers side by side.

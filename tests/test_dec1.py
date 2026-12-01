@@ -82,3 +82,29 @@ def test_step_dt_of_ones_reproduces_prices(ctx):
     a, inp, m, Z = ctx
     m1 = {**m, "step_dt": [1.0] * len(inp["years"])}
     np.testing.assert_allclose(credit_mc.simulate_prices(Z, m1), credit_mc.simulate_prices(Z, m), rtol=1e-12)
+
+
+# --- item 4: named capex cases ------------------------------------------------------------------------------
+
+def test_named_capex_cases_values(ctx):
+    a = ctx[0]
+    c = credit.named_capex_cases(a)
+    assert list(c) == a.list("named_capex_cases")
+    assert c["zero"]["capex"] == 0.0
+    assert c["fy25_actual"]["capex"] == pytest.approx(sum(a.num(k, "FY25") for k in credit.CAPEX_LINES), abs=0.01)
+    assert c["h1_26_runrate"]["capex"] == pytest.approx(2 * sum(a.num(k, "H1-26") for k in credit.CAPEX_LINES))
+    assert c["guidance"]["capex"] == a.num("capex_guidance_2026", "FY26")
+    assert c["guidance_q1_usd"]["capex"] == pytest.approx(4200 * a.num("fx_sar_per_usd", "peg"))
+
+
+def test_named_rows_match_grid_rule(ctx):
+    from src import credit_passthrough as cp
+    a, inp, m, Z = ctx
+    E = credit_mc.group_ebitda(credit_mc.simulate_prices(Z, m), m)
+    cases = credit.named_capex_cases(a)
+    rows = cp.named_rows(E, inp, cases, m["z"])
+    x = inp["thresholds"]["high"]
+    for name, c in cases.items():
+        assert rows[name]["any_year_high"]["p"] == pytest.approx((credit.waterfall(E, c["capex"], inp)["L"] > x).any(axis=1).mean())
+    ps = [rows[n]["any_year_high"]["p"] for n in sorted(cases, key=lambda n: cases[n]["capex"])]
+    assert ps == sorted(ps)

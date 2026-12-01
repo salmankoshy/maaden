@@ -121,6 +121,11 @@ def write_outputs(out):
     write_csv([{"beta": b, "threshold": k, "limit": lim, **f} for b, blk in pt["by_beta"].items() for k, lims in blk["frontier"].items()
                for lim, f in lims.items()], "credit_passthrough_frontier.csv")
     write_csv(ramp_rows(pt), "credit_p3_ramp.csv")
+    nc = pt["named_capex"]
+    write_csv([{"beta": b, "ramp": r, "case": name, "capex": row["capex"],
+                **{f"{m}_{f}": row[m][f] for m in ("any_year_high", "any_year_low", "end_2030_high") for f in ("p", "lo", "hi")},
+                "L2030_flat_prices": nc["deterministic_flat_prices"][name][f"L_path_{r}"][-1]}
+               for b, by_r in nc["by_beta"].items() for r, rows in by_r.items() for name, row in rows.items()], "credit_named_capex.csv")
     segs = out["passthrough_regression"]["segments"]
     write_csv([{"segment": seg, "spec": spec, "quarters": " ".join(v["quarters"]), **v[spec]}
                for seg, v in segs.items() for spec in ("price_x_volume", "price_only")], "credit_passthrough_regression.csv")

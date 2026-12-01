@@ -94,6 +94,36 @@ def ramp_section(a, inp, report, limits, breakevens, f_beta, paths):
                                           "L_guidance_on": credit.waterfall(e_on, inp["capex_guidance"], inp)["L"].tolist()}}
 
 
+def named_rows(E, inp, cases, z):
+    """Breach at each named capex case on one set of EBITDA paths: any year above each threshold, and 2030 above the
+    high one. Pair-mean CIs; zero hits get the rule-of-three bound."""
+    out = {}
+    for name, c in cases.items():
+        L = credit.waterfall(E, c["capex"], inp)["L"]
+        out[name] = {"capex": c["capex"], **{f"any_year_{k}": ci((L > x).any(axis=1), z) for k, x in inp["thresholds"].items()},
+                     "end_2030_high": ci(L[:, -1] > inp["thresholds"]["high"], z)}
+    return out
+
+
+def named_capex_section(a, inp, report, f_beta, paths):
+    """Item 4: named capex cases beside the guidance marker, at each reported beta and the filing case, ramp off and on,
+    same draws; plus deterministic L2030 at flat FY25 prices."""
+    cases = credit.named_capex_cases(a)
+    z = credit_mc.load_model(a)["z"]
+    models = {key(b): b for b in report}
+    models["filing"] = f_beta
+    out = {}
+    for name, b in models.items():
+        out[name] = {r: named_rows(paths(credit_mc.load_model(a, beta=b, ramp=(r == "ramp_on"))), inp, cases, z)
+                     for r in ("ramp_off", "ramp_on")}
+    on1 = credit_mc.load_model(a, ramp=True)
+    e_on = credit_mc.group_ebitda(np.broadcast_to(on1["p0"], (1, len(inp["years"]), len(on1["p0"]))), on1)[0]
+    det = {name: {"L_path_ramp_off": credit.waterfall(inp["ebitda"], c["capex"], inp)["L"].tolist(),
+                  "L_path_ramp_on": credit.waterfall(e_on, c["capex"], inp)["L"].tolist()} for name, c in cases.items()}
+    return {"cases": cases, "by_beta": out, "deterministic_flat_prices": det,
+            "note": "Flat annual capex 2026-2030 at each case; same pre-drawn shocks as every Tier 2 block. 'filing' = Note 46.1.3 per-segment pass-through."}
+
+
 def results(inp, breakevens, a=None):
     global ZERO_HIT_K
     a = a or Assumptions()
@@ -150,7 +180,9 @@ def results(inp, breakevens, a=None):
                    "filing_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, filing.tolist())),
                    "block": block(paths(fm), inp, fm, limits, breakevens)}
     ramp = ramp_section(a, inp, report, limits, breakevens, f_beta, paths)
+    named = named_capex_section(a, inp, report, f_beta, paths)
     return {
+        "named_capex": named,
         "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
         "surface_high": surface,
         "zero_capex_paired_diff_high": {"beta_hi": hi_b, "beta_lo": lo_b, **paired},
