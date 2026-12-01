@@ -355,3 +355,16 @@ Capex guidance: 15,500 cites the Q4/FY25 release, which is not in `source/`. The
 ## 58. Note 46.1.3 is a revenue-coverage figure, not a cost pass-through estimate
 
 Gold's sensitivity is exactly 10% of gold revenue in both years, and the note holds all other variables constant, so the company applies 10% to a revenue base with costs fixed. Phosphate's base (3,450 SAR m in FY25) is about 17% of phosphate revenue and matches no disclosed revenue, volume, marketing-agreement or receivables line (`docs/input_verification.md`, item 2). The likeliest reading is that it covers only provisionally priced phosphate sales. The filing-calibrated case is kept and its label changes: it is a lower bound on phosphate price exposure, not evidence that costs absorb DAP moves. The base case is unchanged. Plain reason: the note measures which sales reprice at once; the model needs how much of a lasting price move reaches EBITDA.
+
+## 59. Phosphate 3 ramp (switchable, off in the base)
+
+`load_model(ramp=True)` scales phosphate segment EBITDA, including its price term, by 1 + ramp share x capacity / FY25 DAP production in each model year. Only the start year is sourced: first production in 2027 (IR p.16 and p.17; the Q2-26 release says commissioning starts at the end of 2026). No document in `source/` gives a capacity, ramp shape or plant margin, so these are ASSUMPTION rows:
+- capacity 1,500 kmt;
+- ramp 0 / 25 / 50 / 75 / 90% of capacity in 2026-2030. Slow and short of nameplate, which is the conservative choice for a credit view.
+- New tonnes earn the FY25 segment EBITDA per tonne (9,683 / 6,723 kmt, about SAR 1,440/t) and follow DAP at beta x revenue slope.
+
+At FY25 prices that adds 540 rising to 1,944 SAR m a year by 2030, and 2030 leverage at the guidance marker falls from 2.45x to 1.93x. Phosphate 3 capex is already inside the capex grid, so none is added.
+
+Every Tier 2 block (beta 0.5 / 0.75 / 1.0 and the filing case) is rerun with the ramp on the same draws (`passthrough.p3_ramp`), with paired on-minus-off differences.
+
+Ramp off is the default and reproduces every earlier number exactly; tests check this. At beta 1.0 the ramp slightly raises zero-capex breach, because more tonnes means more DAP price exposure. Plain reason: the plant is inside the horizon and its capex is already in the numbers, so leaving out its EBITDA biases leverage up. Its size is not sourced, so it is a switch, not the base.

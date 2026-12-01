@@ -59,6 +59,41 @@ def block(E, inp, model, limits, breakevens):
     }
 
 
+def any_breach(E, capex, inp, x):
+    return (credit.waterfall(E, capex, inp)["L"] > x).any(axis=1)
+
+
+def ramp_section(a, inp, report, limits, breakevens, f_beta, paths):
+    """Phosphate 3 ramp on vs off, same pre-drawn shocks: full Tier 2 block at each reported beta and the filing case,
+    paired differences (on - off) at zero capex and at the guidance marker, and the deterministic path at FY25 prices."""
+    z, x = credit_mc.load_model(a)["z"], inp["thresholds"]["high"]
+    scale = credit_mc.p3_volume_scale(a)
+    i_ph = credit_mc.COMMODITIES.index("dap")
+    by_beta, paired = {}, {}
+    for b in report:
+        off, on = credit_mc.load_model(a, beta=b), credit_mc.load_model(a, beta=b, ramp=True)
+        E0, E1 = paths(off), paths(on)
+        by_beta[key(b)] = block(E1, inp, on, limits, breakevens)
+        paired[key(b)] = {lbl: credit_mc.pair_diff_ci(any_breach(E1, c, inp, x), any_breach(E0, c, inp, x), z)
+                          for lbl, c in (("zero_capex", 0.0), ("guidance", inp["capex_guidance"]))}
+    f_on = credit_mc.load_model(a, beta=f_beta, ramp=True)
+    on1 = credit_mc.load_model(a, ramp=True)
+    p_flat = np.broadcast_to(on1["p0"], (1, len(inp["years"]), len(on1["p0"])))
+    e_on = credit_mc.group_ebitda(p_flat, on1)[0]
+    q = a.row("dap_production_kmt", credit.FY)
+    return {"note": "Phosphate 3 Phase 1 volume ramp (p3_* rows; capacity and ramp shape are ASSUMPTION rows, start year sourced). "
+                    "New tonnes earn FY25 phosphate EBITDA per tonne and follow DAP at beta x revenue slope. Same draws as the ramp-off blocks.",
+            "volume_scale_phosphate": scale[:, i_ph].tolist(), "years": inp["years"],
+            "margin_sar_m_per_kmt": a.sar_m("phosphate_ebitda", credit.FY) / float(q.value),
+            "added_ebitda_flat_prices": (e_on - inp["ebitda"]).tolist(),
+            "by_beta": by_beta,
+            "filing_note_46_1_3": block(paths(f_on), inp, f_on, limits, breakevens),
+            "paired_on_minus_off": paired,
+            "deterministic_flat_prices": {"ebitda_path_on": e_on.tolist(),
+                                          "L_guidance_off": credit.waterfall(inp["ebitda"], inp["capex_guidance"], inp)["L"].tolist(),
+                                          "L_guidance_on": credit.waterfall(e_on, inp["capex_guidance"], inp)["L"].tolist()}}
+
+
 def results(inp, breakevens, a=None):
     global ZERO_HIT_K
     a = a or Assumptions()
@@ -114,11 +149,13 @@ def results(inp, breakevens, a=None):
                    "model_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, model_10.tolist())),
                    "filing_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, filing.tolist())),
                    "block": block(paths(fm), inp, fm, limits, breakevens)}
+    ramp = ramp_section(a, inp, report, limits, breakevens, f_beta, paths)
     return {
         "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
         "surface_high": surface,
         "zero_capex_paired_diff_high": {"beta_hi": hi_b, "beta_lo": lo_b, **paired},
         "by_beta": by_beta,
+        "p3_ramp": ramp,
         "sensitivity": {
             "gold_beta_1": {"note": "aluminium and phosphate at beta, gold at 1.0 (gold costs do not move with gold)", "by_beta": gold_fixed},
             "start_prices_2026": {"note": "start from price_anchor_date prices; segment EBITDA moved by beta x revenue slope",

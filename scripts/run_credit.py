@@ -76,6 +76,26 @@ def flat_mc(row):
     return out
 
 
+def headline_row(blk, x, label):
+    return next(h for h in blk["headline"] if h["threshold"] == x and h["capex_label"] == label)
+
+
+def ramp_rows(pt):
+    """Phosphate 3 ramp off vs on, same draws: zero-capex and guidance breach at the high threshold, and frontiers."""
+    x = pt["threshold_high"]
+    cases = [(k, "off", pt["by_beta"][k]) for k in pt["by_beta"]] + [(k, "on", pt["p3_ramp"]["by_beta"][k]) for k in pt["p3_ramp"]["by_beta"]]
+    cases += [("filing", "off", pt["sensitivity"]["filing_note_46_1_3"]["block"]), ("filing", "on", pt["p3_ramp"]["filing_note_46_1_3"])]
+    rows = []
+    for beta, ramp, blk in cases:
+        z, g = blk["zero_capex"]["high"], headline_row(blk, x, "2026 guidance")["any_year"]
+        row = {"beta": beta, "ramp": ramp, "zero_capex_p": z["p"], "zero_capex_lo": z["lo"], "zero_capex_hi": z["hi"],
+               "guidance_p": g["p"], "guidance_lo": g["lo"], "guidance_hi": g["hi"]}
+        for lim, f in blk["frontier"]["high"].items():
+            row.update({f"frontier_{lim}_{k}": v for k, v in f.items()})
+        rows.append(row)
+    return rows
+
+
 def write_outputs(out):
     m = out["metrics"]
     flat = {k: v for k, v in m.items() if not isinstance(v, dict)}
@@ -100,6 +120,7 @@ def write_outputs(out):
               "credit_passthrough_surface.csv")
     write_csv([{"beta": b, "threshold": k, "limit": lim, **f} for b, blk in pt["by_beta"].items() for k, lims in blk["frontier"].items()
                for lim, f in lims.items()], "credit_passthrough_frontier.csv")
+    write_csv(ramp_rows(pt), "credit_p3_ramp.csv")
     segs = out["passthrough_regression"]["segments"]
     write_csv([{"segment": seg, "spec": spec, "quarters": " ".join(v["quarters"]), **v[spec]}
                for seg, v in segs.items() for spec in ("price_x_volume", "price_only")], "credit_passthrough_regression.csv")

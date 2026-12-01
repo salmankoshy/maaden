@@ -7,6 +7,8 @@ from src.inputs import Assumptions
 BP_PER_UNIT = 10_000.0  # unit conversion for the 'bp' unit string
 BS = "31-Dec-25"
 FY = "FY25"
+BS_H1 = "30-Jun-26"  # interim balance sheet for the H1-26 re-anchor sensitivity
+H1 = "H1-26"
 MATURITY_YEARS = ["2026", "2027", "2028", "2029", "2030", "2031+"]
 MULTIPLIERS = ["flat", "minus10", "minus20"]
 THRESHOLDS = ["low", "high"]
@@ -40,6 +42,27 @@ def load_inputs(a=None):
         "search": (a.num("credit_capex_search_low"), a.num("credit_capex_search_high"),
                    a.num("credit_capex_search_tol")),
     }
+
+
+def year_fractions(a=None):
+    """Step lengths in years for the H1-26 re-anchor: the first model year runs from 30-Jun-26, so its share is the
+    months left after H1; later years are whole."""
+    a = a or Assumptions()
+    from src.inputs import period_months
+    mpy = a.num("months_per_year")
+    n = int(a.num("credit_last_year")) - int(a.num("credit_first_year")) + 1
+    return [1 - len(period_months(H1)) / mpy] + [1.0] * (n - 1)
+
+
+def h1_reanchor_inputs(inp, a=None):
+    """Sensitivity: start from the 30-Jun-26 interim balance sheet and LTM-to-Q2-26 EBITDA instead of 31-Dec-25 / FY25.
+    The first step is H2-26 (flows scaled by its year fraction); leverage tests stay at each 31 December. Rates, tax,
+    D&A, NCI and undrawn facilities are unchanged FY25 / 31-Dec-25 values (decisions 62)."""
+    a = a or Assumptions()
+    borrowings = a.num("borrowings_noncurrent", BS_H1) + a.num("borrowings_current", BS_H1)
+    ltm = sum(a.sar_m("group_ebitda", q) for q in a.list("ltm_hist_quarters"))
+    return {**inp, "borrowings": borrowings, "cash": a.num("cash_and_equivalents", BS_H1),
+            "time_deposits": a.num("time_deposits", BS_H1), "ebitda": ltm, "year_frac": year_fractions(a)}
 
 
 def severance_fixed_inputs(inp, a=None):
@@ -123,19 +146,28 @@ def shocked_rate(inp, shock="none"):
 
 def waterfall(ebitda, capex, inp, rate=None):
     """Debt roll-forward. ebitda: scalar or array whose last axis is years. Maturities are refinanced: gross debt
-    moves with free cash flow only. Cash and time deposits stay constant. L is +inf when EBITDA <= 0."""
+    moves with free cash flow only. Cash and time deposits stay constant. L is +inf when EBITDA <= 0.
+    inp['year_frac'] (optional, H1-26 re-anchor): flows in step t are scaled by its length in years; EBITDA stays an
+    annual rate, so leverage is net debt over annual EBITDA. Absent, every step is a full year (base)."""
     r = inp["r"] if rate is None else rate
     n = len(inp["years"])
     E = np.broadcast_to(np.asarray(ebitda, dtype=float), np.shape(ebitda)[:-1] + (n,)
                         if np.ndim(ebitda) else (n,))
     liquid = inp["cash"] + inp["time_deposits"]
+    frac = inp.get("year_frac")
     D = np.empty(E.shape[:-1] + (n + 1,))
     D[..., 0] = inp["borrowings"]
     interest, tax, fcf = np.empty(E.shape), np.empty(E.shape), np.empty(E.shape)
     for t in range(n):
-        interest[..., t] = r * D[..., t]
-        tax[..., t] = inp["tau"] * np.maximum(E[..., t] - inp["da"] - interest[..., t], 0) + inp.get("tax_fixed", 0.0)
-        fcf[..., t] = E[..., t] - interest[..., t] - tax[..., t] - capex - inp["nci"]
+        if frac is None:
+            interest[..., t] = r * D[..., t]
+            tax[..., t] = inp["tau"] * np.maximum(E[..., t] - inp["da"] - interest[..., t], 0) + inp.get("tax_fixed", 0.0)
+            fcf[..., t] = E[..., t] - interest[..., t] - tax[..., t] - capex - inp["nci"]
+        else:
+            f = frac[t]
+            interest[..., t] = r * D[..., t] * f
+            tax[..., t] = inp["tau"] * np.maximum((E[..., t] - inp["da"]) * f - interest[..., t], 0) + inp.get("tax_fixed", 0.0) * f
+            fcf[..., t] = (E[..., t] - capex - inp["nci"]) * f - interest[..., t] - tax[..., t]
         D[..., t + 1] = D[..., t] - fcf[..., t]
     return {"E": E, "D": D, "interest": interest, "tax": tax, "fcf": fcf, "L": leverage(D[..., 1:] - liquid, E)}
 

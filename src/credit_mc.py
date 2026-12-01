@@ -20,12 +20,48 @@ def passthrough_values(a, key):
     return [float(v) for v in a.list(key)]
 
 
-def load_model(a=None, price_df=None, beta=None, p0=None):
+def model_years(a):
+    return list(range(int(a.num("credit_first_year")), int(a.num("credit_last_year")) + 1))
+
+
+def p3_volume_scale(a, years=None):
+    """Phosphate 3 ramp as a (n_years, n_segments) volume multiplier: 1 except phosphate, which is
+    1 + ramp share x capacity / FY25 DAP production. New tonnes earn the FY25 phosphate EBITDA per tonne at FY25
+    prices and move with DAP at the same beta x revenue slope per tonne. Off by default (decisions 59)."""
+    years = model_years(a) if years is None else years
+    share = np.array([float(v) for v in a.list("p3_ramp_share")])
+    if len(share) != len(years):
+        raise ValueError(f"p3_ramp_share has {len(share)} values for {len(years)} model years")
+    if share[np.array(years) < int(a.num("p3_first_production_year"))].any():
+        raise ValueError("p3_ramp_share is non-zero before p3_first_production_year")
+    cap_row = a.row("p3_capacity_kmt")
+    base = a.row("dap_production_kmt", credit.FY)
+    added = share * float(cap_row.value) * UNIT_TO_BASE[cap_row.unit] / (float(base.value) * UNIT_TO_BASE[base.unit])
+    scale = np.ones((len(years), len(SEGMENTS)))
+    scale[:, [s[3] for s in SEGMENTS].index("dap")] = 1 + added
+    return scale
+
+
+def ltm_anchor(a, px):
+    """Start state for the H1-26 re-anchor: LTM segment EBITDA and corporate gap over ltm_hist_quarters, and the
+    Pink Sheet average over the same months as the price that EBITDA corresponds to."""
+    from src.inputs import period_months
+    qs = a.list("ltm_hist_quarters")
+    seg = np.array([sum(a.sar_m(s[0], q) for q in qs) for s in SEGMENTS])
+    corp = sum(a.sar_m("corporate_ebitda", q) for q in qs)
+    months = [m for q in qs for m in period_months(q)]
+    p0 = np.array([float(px.loc[months, c].mean()) for c in COMMODITIES])
+    return seg, corp, p0
+
+
+def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=None):
     """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor.
     beta: pass-through, the share of a revenue move that reaches segment EBITDA. Scalar or one per segment.
     1.0 = costs fixed (the stress end). Default: credit_passthrough_legacy.
     p0: optional start prices (USD per unit, one per commodity) for the start-price sensitivity; segment EBITDA
-    is moved by the same beta x revenue slope so the start state is consistent."""
+    is moved by the same beta x revenue slope so the start state is consistent.
+    ramp: True switches on the Phosphate 3 volume ramp (p3_* rows). Off reproduces every earlier number exactly.
+    anchor: None (31-Dec-25 / FY25 base) or 'h1_26' (LTM to Q2-26 start, first step a half year; decisions 62)."""
     a = a or Assumptions()
     if beta is None:
         beta = a.num("credit_passthrough_legacy")
@@ -48,11 +84,18 @@ def load_model(a=None, price_df=None, beta=None, p0=None):
     beta = np.broadcast_to(np.asarray(beta, dtype=float), (len(SEGMENTS),)).copy()
     rev, fy_p0, seg = np.array(rev), np.array(fy_p0), np.array(seg)
     sens = beta * rev
+    corporate = a.sar_m("corporate_ebitda", credit.FY)
+    step_dt = None
+    if anchor == "h1_26":
+        seg, corporate, fy_p0 = ltm_anchor(a, px)
+        step_dt = credit.year_fractions(a)
+    elif anchor is not None:
+        raise ValueError(f"anchor {anchor!r}")
     start = fy_p0 if p0 is None else np.asarray(p0, dtype=float)
     seg = seg + sens * (start - fy_p0)
     return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": start, "p0_fy25": fy_p0,
             "beta": beta, "rev_sens": rev, "sens": sens, "q_fx": np.array(q_fx), "seg_ebitda": seg,
-            "corporate": a.sar_m("corporate_ebitda", credit.FY),
+            "corporate": corporate, "vol_scale": p3_volume_scale(a) if ramp else None, "step_dt": step_dt,
             "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
             "z": a.num("credit_mc_ci_z"), "ebitda_pct": [float(q) for q in a.list("credit_mc_ebitda_percentiles")],
             "capex_grid": _grid(a, "credit_mc_capex_low", "credit_mc_capex_high", "credit_mc_capex_step"),
@@ -73,14 +116,23 @@ def simulate_prices(Z, model, sigma=None):
     """Annual zero-drift GBM from the FY25 Pink Sheet average. Returns (n_paths, n_years, n_commodities)."""
     sig = model["sigma"] if sigma is None else sigma
     shocks = correlate(Z, model["chol"])
+    dt = model.get("step_dt")
+    if dt is not None:  # uneven steps (H1-26 re-anchor): zero-drift exact GBM with step length dt[t] in years
+        dt = np.asarray(dt, dtype=float)
+        return np.stack([model["p0"][i] * np.exp(np.cumsum(-0.5 * sig[i] ** 2 * dt + sig[i] * np.sqrt(dt) * shocks[:, :, i], axis=1))
+                         for i in range(len(COMMODITIES))], axis=2)
     return np.stack([prices.simulate_gbm(model["p0"][i], 0.0, sig[i], shocks[:, :, i], 1.0)[:, 1:]
                      for i in range(len(COMMODITIES))], axis=2)
 
 
 def group_ebitda(P, model):
     """Segment EBITDA = FY25 + beta x revenue slope x (P - P0); group = sum - corporate gap. Not floored.
-    beta = 1 is costs fixed: the whole revenue move reaches EBITDA."""
-    return (model["seg_ebitda"] + model["sens"] * (P - model["p0"])).sum(axis=2) - model["corporate"]
+    beta = 1 is costs fixed: the whole revenue move reaches EBITDA. With the Phosphate 3 ramp on, each segment's
+    EBITDA is scaled by its volume multiplier for the year (vol_scale; only phosphate differs from 1)."""
+    seg = model["seg_ebitda"] + model["sens"] * (P - model["p0"])
+    if model.get("vol_scale") is not None:
+        seg = seg * model["vol_scale"]
+    return seg.sum(axis=2) - model["corporate"]
 
 
 def make_paths(inp, model, n_paths=None, seed=None, antithetic=True, sigma=None):
