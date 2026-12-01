@@ -407,3 +407,15 @@ F8: every point estimate that was printed bare now has an interval next to it. E
 The Q12 frontier s* has no closed-form interval. Its sampling range is given instead by the same bisection on the point estimate and on the LCB (`gbm_<limit>_range`), like the Tier 2 frontier.
 
 Plain reason: a number without its precision cannot be compared with a limit, and treating paired draws as independent understates that precision.
+
+## 62. H1-26 re-anchor as a labelled sensitivity (FY25 audited stays the base)
+
+`passthrough.sensitivity.h1_26_reanchor` starts from the 30-Jun-26 interim balance sheet (unaudited; interim p.8). Borrowings are 33,174.86, cash 10,079.71 and time deposits 474.62, so net debt is 22,620.5. EBITDA is LTM Q3-25 to Q2-26, 16,420, which gives 1.378x; the interim's H1-26 underlying EBITDA of 7,515.59 (p.17) checks the two quarters.
+
+Segment EBITDA and the corporate gap are their LTM sums. Start prices are the Pink Sheet average over the same twelve months, the prices that EBITDA was earned at.
+
+The first model step is H2-26: flows are scaled by 0.5, and the first price shock by sqrt(0.5) in sigma. Leverage is still tested at each 31 December. Rate, tax, D&A, NCI dividends and undrawn facilities stay at their FY25 / 31-Dec-25 values. The draws are the same as the base.
+
+Because the half-year step only removes H1-26, which has already happened, the guidance case spends 7.75bn less capex. That is the main reason its guidance breach is lower.
+
+Plain reason: the audited FY25 base is the owner's decision. The interim is unaudited but newer, so it sits beside the base and the reader sees how much the start date moves the answer.

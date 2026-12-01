@@ -125,6 +125,31 @@ def named_capex_section(a, inp, report, f_beta, paths):
             "note": "Flat annual capex 2026-2030 at each case; same pre-drawn shocks as every Tier 2 block. 'filing' = Note 46.1.3 per-segment pass-through."}
 
 
+def h1_section(a, inp, report, limits, breakevens, paths):
+    """Item 6 sensitivity: start at 30-Jun-26 (interim balance sheet, LTM-to-Q2-26 segment EBITDA, Pink Sheet LTM average
+    as start price), first step H2-26. Same pre-drawn shocks; the first shock is scaled to a half year. FY25 stays the base."""
+    inp_h1 = credit.h1_reanchor_inputs(inp, a)
+    liquid = inp_h1["cash"] + inp_h1["time_deposits"]
+    by_beta, named = {}, {}
+    cases = credit.named_capex_cases(a)
+    for b in report:
+        m = credit_mc.load_model(a, beta=b, anchor="h1_26")
+        E = paths(m)
+        by_beta[key(b)] = block(E, inp_h1, m, limits, breakevens)
+        named[key(b)] = named_rows(E, inp_h1, cases, m["z"])
+    m1 = credit_mc.load_model(a, anchor="h1_26")
+    return {"note": "Labelled sensitivity, not the base: opening balance sheet 30-Jun-26 (interim, unaudited), EBITDA anchor LTM Q3-25..Q2-26, "
+                    "first model step H2-26 (flows x year fraction), tests at each 31 December 2026-2030. Rate, tax, D&A, NCI and undrawn "
+                    "facilities stay FY25 / 31-Dec-25. The 'Tier 1 breakeven' headline row uses the FY25 base breakeven capex.",
+            "net_debt": inp_h1["borrowings"] - liquid, "ltm_ebitda": inp_h1["ebitda"],
+            "leverage_at_anchor": (inp_h1["borrowings"] - liquid) / inp_h1["ebitda"],
+            "interim_h1_26_ebitda_check": a.num("group_ebitda", credit.H1),
+            "year_frac": inp_h1["year_frac"], "p0_ltm_pink": dict(zip(credit_mc.COMMODITIES, m1["p0"].tolist())),
+            "seg_ebitda_ltm": dict(zip(credit_mc.COMMODITIES, m1["seg_ebitda"].tolist())), "corporate_ltm": m1["corporate"],
+            "deterministic_L_guidance": credit.waterfall(inp_h1["ebitda"], inp["capex_guidance"], inp_h1)["L"].tolist(),
+            "by_beta": by_beta, "named_capex": named}
+
+
 def results(inp, breakevens, a=None):
     global ZERO_HIT_K
     a = a or Assumptions()
@@ -182,6 +207,7 @@ def results(inp, breakevens, a=None):
                    "block": block(paths(fm), inp, fm, limits, breakevens)}
     ramp = ramp_section(a, inp, report, limits, breakevens, f_beta, paths)
     named = named_capex_section(a, inp, report, f_beta, paths)
+    h1 = h1_section(a, inp, report, limits, breakevens, paths)
     return {
         "named_capex": named,
         "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
@@ -194,6 +220,7 @@ def results(inp, breakevens, a=None):
             "start_prices_2026": {"note": "start from price_anchor_date prices; segment EBITDA moved by beta x revenue slope",
                                   "p0": dict(zip(credit_mc.COMMODITIES, p_2026.tolist())), "by_beta": start_2026},
             "filing_note_46_1_3": filing_case,
+            "h1_26_reanchor": h1,
             "severance_fixed": {"note": "severance fee as fixed annual charge at FY25 level; tau on income without it",
                                 "tau_ex_severance": inp_sev["tau"], "fixed_charge": inp_sev["tax_fixed"], "by_beta": severance},
         },

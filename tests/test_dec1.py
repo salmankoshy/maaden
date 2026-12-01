@@ -147,3 +147,43 @@ def test_chi2_n_range_brackets_point():
     from src.credit_analysis import required_n
     lo, hi = ci_utils.chi2_n_range(0.25, 99, 1.96, 0.01, 0.025)
     assert lo <= required_n(0.25, 1.96, 0.01) <= hi
+
+
+# --- item 6: H1-26 re-anchor --------------------------------------------------------------------------------
+
+def test_h1_reanchor_start_leverage(ctx):
+    a, inp, _, _ = ctx
+    h = credit.h1_reanchor_inputs(inp, a)
+    nd = h["borrowings"] - h["cash"] - h["time_deposits"]
+    assert nd == pytest.approx(22620.5, abs=0.1)
+    assert nd / h["ebitda"] == pytest.approx(1.3776, abs=1e-3)
+    assert h["year_frac"][0] == 0.5 and all(f == 1.0 for f in h["year_frac"][1:])
+    assert h["ebitda"] == pytest.approx(a.num("group_ebitda", "Q3-25") + a.num("group_ebitda", "Q4-25") + a.num("group_ebitda", "H1-26"), abs=1.0)
+
+
+def test_h1_model_reproduces_ltm_group_ebitda_at_start_prices(ctx):
+    a, inp, _, _ = ctx
+    m = credit_mc.load_model(a, anchor="h1_26")
+    p = np.broadcast_to(m["p0"], (1, len(inp["years"]), 3))
+    np.testing.assert_allclose(credit_mc.group_ebitda(p, m)[0], credit.h1_reanchor_inputs(inp, a)["ebitda"], rtol=1e-9)
+
+
+def test_half_year_step_variance(ctx):
+    """First-step log-price variance is sigma^2 x 0.5 under the re-anchor."""
+    a, inp, _, _ = ctx
+    m = credit_mc.load_model(a, anchor="h1_26")
+    Z = credit_mc.make_draws_for(inp, m, n_paths=40000)
+    P = credit_mc.simulate_prices(Z, m)
+    v = np.log(P[:, 0, :] / m["p0"]).var(axis=0)
+    np.testing.assert_allclose(v, m["sigma"] ** 2 * 0.5, rtol=0.05)
+
+
+def test_half_year_flows(ctx):
+    """With E flat, capex and NCI at zero, H2 debt moves by half a year of interest, tax and EBITDA."""
+    a, inp, _, _ = ctx
+    h = {**credit.h1_reanchor_inputs(inp, a), "nci": 0.0}
+    w = credit.waterfall(h["ebitda"], 0.0, h)
+    d0, r, tau = h["borrowings"], h["r"], h["tau"]
+    interest = r * d0 * 0.5
+    tax = tau * max((h["ebitda"] - h["da"]) * 0.5 - interest, 0)
+    assert w["D"][1] == pytest.approx(d0 - (h["ebitda"] * 0.5 - interest - tax))
