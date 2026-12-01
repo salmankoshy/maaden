@@ -174,6 +174,12 @@ def main():
                     fr.append({"beta": b, "policy": "no policy" if r["hedge"] == 0 else "75% collar", "limit": lim, "s": r[f"gbm_{lim}"]})
     if fr:
         plots.frontier_by_passthrough(fr, out["passthrough"]["limits"], inp["capex_guidance"], RES / "figures" / "credit_frontier_by_passthrough.png")
+    q12f = out["overnight"].get("q12_optimize__filing")
+    if q12f:
+        lims = out["passthrough"]["limits"]
+        write_csv([{"config": r["config"], "n_paths": q12f["n_paths"], **{f"s_star_{lim}_{k}": (r.get(f"gbm_{lim}_range") or {}).get(k, r[f"gbm_{lim}"] if k == "ucb" else None)
+                                                                 for lim in lims for k in ("ucb", "point", "lcb")}}
+                   for r in q12f["frontier"]], "credit_q12_frontier_filing.csv")
     plots.passthrough_regression(out["passthrough_regression"], out["passthrough"]["grid"], RES / "figures" / "credit_passthrough_regression.png")
     print(f"wrote {RES / 'credit.json'} and credit tables")
     return out

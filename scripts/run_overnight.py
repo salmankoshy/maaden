@@ -551,6 +551,17 @@ def _set_pass(beta, legacy):
     FIG.mkdir(parents=True, exist_ok=True)
 
 
+FILING_ITEMS = {"q12_optimize"}  # item 7: Q12 frontier at the Note 46.1.3 per-segment pass-through
+
+
+def _set_custom(beta, suffix):
+    """A pass at a per-segment beta (list), saved under item + suffix, figures and tables in a subfolder."""
+    global BETA, SUFFIX, FIG, TAB, BETA_USED
+    BETA, BETA_USED, SUFFIX = list(beta), list(beta), suffix
+    FIG, TAB = RES / "figures" / suffix.strip("_"), RES / "tables" / suffix.strip("_")
+    FIG.mkdir(parents=True, exist_ok=True)
+
+
 def main():
     a = Assumptions()
     legacy = a.num("credit_passthrough_legacy")
@@ -568,6 +579,12 @@ def main():
             if name in BETA_ITEMS and (only is None or name in only):
                 print(f"overnight {name} beta {BETA:.2f}", flush=True)
                 fn()
+    from src.credit_passthrough import filing_beta
+    _set_custom(filing_beta(a), "__filing")
+    for name, fn in ITEMS:
+        if name in FILING_ITEMS and (only is None or name in only):
+            print(f"overnight {name} beta filing {[round(float(v), 3) for v in BETA]}", flush=True)
+            fn()
     _set_pass(legacy, legacy)
 
 

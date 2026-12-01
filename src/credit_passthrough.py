@@ -150,6 +150,16 @@ def h1_section(a, inp, report, limits, breakevens, paths):
             "by_beta": by_beta, "named_capex": named}
 
 
+def filing_beta(a=None):
+    """Per-segment pass-through implied by FY25 FS Note 46.1.3: sensitivity / (10% x FY25 segment revenue). Read decisions 58
+    before using it: the note's base covers only part of phosphate revenue."""
+    a = a or Assumptions()
+    shock = a.num("commodity_sens_price_move")
+    filing = np.array([a.num("commodity_sens_10pct", s) for s in credit_mc.COMMODITIES])
+    sales = np.array([a.num(a.str("commodity_sens_segment_sales", s), "FY25") for s in credit_mc.COMMODITIES])
+    return filing / (sales * shock)
+
+
 def results(inp, breakevens, a=None):
     global ZERO_HIT_K
     a = a or Assumptions()
@@ -194,7 +204,7 @@ def results(inp, breakevens, a=None):
     filing = np.array([a.num("commodity_sens_10pct", s) for s in credit_mc.COMMODITIES])
     model_10 = base["rev_sens"] * shock * base["p0_fy25"]
     sales_10 = np.array([a.num(a.str("commodity_sens_segment_sales", s), "FY25") for s in credit_mc.COMMODITIES]) * shock
-    f_beta = filing / sales_10
+    f_beta = filing_beta(a)
     fm = credit_mc.load_model(a, beta=f_beta)
     filing_case = {"note": "per-segment pass-through = Note 46.1.3 sensitivity / (10% x FY25 segment revenue); "
                            "cross-check against the model's price slope in beta_vs_model_slope. The note's price and volume "
@@ -205,6 +215,11 @@ def results(inp, breakevens, a=None):
                    "model_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, model_10.tolist())),
                    "filing_10pct_sar_m": dict(zip(credit_mc.COMMODITIES, filing.tolist())),
                    "block": block(paths(fm), inp, fm, limits, breakevens)}
+    # Item 7: the same case at on_opt_n_paths (100,000) antithetic paths, seed as Tier 2, fresh draws at that size
+    n_big = int(a.num("on_opt_n_paths"))
+    Z_big = credit_mc.make_draws_for(inp, base, n_paths=n_big)
+    filing_case["block_100k"] = {"n_paths": n_big, **block(credit_mc.group_ebitda(credit_mc.simulate_prices(Z_big, fm), fm), inp, fm, limits, breakevens)}
+    del Z_big
     ramp = ramp_section(a, inp, report, limits, breakevens, f_beta, paths)
     named = named_capex_section(a, inp, report, f_beta, paths)
     h1 = h1_section(a, inp, report, limits, breakevens, paths)

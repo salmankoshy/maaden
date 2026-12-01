@@ -419,3 +419,11 @@ The first model step is H2-26: flows are scaled by 0.5, and the first price shoc
 Because the half-year step only removes H1-26, which has already happened, the guidance case spends 7.75bn less capex. That is the main reason its guidance breach is lower.
 
 Plain reason: the audited FY25 base is the owner's decision. The interim is unaudited but newer, so it sits beside the base and the reader sees how much the start date moves the answer.
+
+## 63. Filing-calibrated case at 100,000 paths
+
+The Note 46.1.3 case (per-segment pass-through 0.916 / 0.166 / 1.000, decisions 55 and 58) is rerun at `on_opt_n_paths` = 100,000 antithetic paths with seed 42. These are fresh draws at that size, so the case is not a superset of the 10,000-path run (`passthrough.sensitivity.filing_note_46_1_3.block_100k`).
+
+Q12 (18 policy configs, Vasicek rates, KN selection and the UCB frontier) now also runs at the filing betas as an extra overnight pass (`overnight.q12_optimize__filing`, table `credit_q12_frontier_filing.csv`). Like the 0.5 and 0.75 passes, it skips the 1M-path edge check. Plain reason: the 10,000-path Tier 2 grid gives the frontier only to 0.5bn and the policy frontier had not been run at this case.
+
+Read the case as a lower bound on phosphate exposure (decisions 58), not as a calibration.
