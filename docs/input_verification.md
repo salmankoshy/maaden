@@ -72,3 +72,42 @@ Decision 57 is the conservative option: keep 15,500 as the base marker, so every
 - `capex_guidance_2026`: note appended (unverifiable from `source/`; Q1-26 figure; growth 12,750 not 12,600). The value is unchanged.
 - New row `capex_guidance_2026_usd` = 4,200 USD m (Q1-26 release p.3).
 - No value in the csv was wrong.
+
+# Note 46.1.3 phosphate basis (Dec 1 run, item 2)
+
+Searched for 30 minutes (the cap): the Integrated Report (FS notes and strategic report), the H1-26 interim report and both results releases. **No document in `source/` states the price or volume basis of the phosphate sensitivity.** What the numbers do show:
+
+**1. The note is a revenue sensitivity with costs held constant, not a cost pass-through estimate.**
+- The note says the analysis "is based on the assumption that phosphate, aluminum and gold prices move 10% with all other variables held constant" (IR p.192).
+- Gold is exactly 10% of gold revenue in both years: 628,624,683 = 10% x 6,286,246,834 and 445,679,522 = 10% x 4,456,795,222 (revenue from Note 6.3, IR p.153).
+- So the company multiplies 10% by a revenue base and holds costs fixed. On whatever base it covers, the note's own pass-through is 1. A low ratio to segment revenue means the base is smaller than segment revenue; it does not mean costs absorb the move.
+
+**2. Phosphate's base is about a sixth of phosphate revenue, and it matches no disclosed line.** The implied base is the sensitivity x 10: 3,450.25 (FY25) and 3,160.17 (FY24) SAR m. Each candidate below, tested for both years, fails:
+
+| Candidate base | FY25 | FY24 | Sensitivity / (10% x base), FY25 / FY24 | Source |
+|---|---|---|---|---|
+| Phosphate segment revenue | 20,772.57 | 17,766.06 | 0.166 / 0.178 | IR p.153 Note 6.3 |
+| "Ammonia phosphate fertilizer and ammonia" | 20,339.51 | 17,225.37 | 0.170 / 0.183 | IR p.153 |
+| Fertilizer sale of goods (ex transport) | 19,598.24 | 16,378.66 | 0.176 / 0.193 | IR p.154 Note 7 |
+| DAP sales volume x realized price x 3.75 | 6,749 kmt x 695 = 17,590 | 6,233 x 583 = 13,627 | 0.196 / 0.232 | IR p.18 (CFO review) |
+| Ammonia sales volume x realized price x 3.75 | 1,598 x 364 = 2,181 | 1,811 x 383 = 2,601 | 1.58 / 1.21 | IR p.18 |
+| Sales of MPC + MWSPC through SABIC (marketing agreement) | 4,272.40 | 3,353.07 | 0.81 / 0.94 | IR p.190 Note 44.1 |
+| Phosphate trade receivables | 2,425.39 | 3,228.77 | 1.42 / 0.98 | IR p.192 |
+
+Aluminium is not a single line either: 1,006.14 is 0.916 of segment revenue in FY25 but 0.764 in FY24.
+
+**3. Context points to provisional pricing, which the note does not confirm.**
+- The sensitivity sits under the heading "Commodity price risk". That heading opens with "The Group makes sale of certain gold, by-products, phosphate and aluminum products on a provisional pricing basis" (p.192).
+- The same note says "The Group policy is to manage these risks through the use of contract-base prices with customers".
+- Provisional sales settle "30 to 180 days after the delivery ... based on the quoted market price stipulated in the contract" (accounting policy, IR p.137).
+- Phosphate revenue carries a provisional-price movement of 40.01 against 19,598.24 of sale of goods (p.154). Some phosphate sales are therefore provisionally priced, but not all.
+- Gold bullion is all priced at market, which fits the gold base being 100% of revenue.
+
+The most plausible reading, unconfirmed: the phosphate figure covers only the share of phosphate sales priced off a quoted market price, about 17%. The rest is on contract-base prices.
+
+**What this means for the model.**
+- The filing-calibrated case's 0.17 for phosphate measures how much phosphate revenue the note covers. It does not measure how much of a sustained DAP move reaches EBITDA over five years.
+- Contract prices for fertilizer reset with the market over months, not years, so over the 2026-2030 horizon most phosphate revenue would follow DAP whatever the note's basis.
+- Reading 0.17 as cost pass-through therefore probably understates DAP exposure. The filing-calibrated case should be presented as a lower bound on phosphate exposure, not as evidence of low pass-through.
+- One input-cost fact bears on true pass-through: purchases of raw material supplies from Saudi Aramco rose from 2,193.94 (FY24) to 4,050.55 (FY25) (IR p.190, Note 44.1). Feedstock costs are large and move, but the filings give no split by commodity.
+- Base case unchanged, as instructed. To settle the question, ask Ma'aden investor relations what volume and price the phosphate line in Note 46.1.3 uses.
