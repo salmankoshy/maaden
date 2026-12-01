@@ -99,7 +99,7 @@ Aluminium is not a single line either: 1,006.14 is 0.916 of segment revenue in F
 **3. Context points to provisional pricing, which the note does not confirm.**
 - The sensitivity sits under the heading "Commodity price risk". That heading opens with "The Group makes sale of certain gold, by-products, phosphate and aluminum products on a provisional pricing basis" (p.192).
 - The same note says "The Group policy is to manage these risks through the use of contract-base prices with customers".
-- Provisional sales settle "30 to 180 days after the delivery ... based on the quoted market price stipulated in the contract" (accounting policy, IR p.137).
+- Provisional sales settle "30 to 180 days after the delivery ... based on the quoted market price stipulated in the contract" (accounting policy, IR p.143).
 - Phosphate revenue carries a provisional-price movement of 40.01 against 19,598.24 of sale of goods (p.154). Some phosphate sales are therefore provisionally priced, but not all.
 - Gold bullion is all priced at market, which fits the gold base being 100% of revenue.
 
