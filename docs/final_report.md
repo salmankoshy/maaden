@@ -1,0 +1,261 @@
+---
+title: "How Much Capex Can Ma'aden's Balance Sheet Carry? A Monte Carlo Credit Stress Test"
+subtitle: "INDENG 174 Final Project Report"
+author: "Salman Koshy"
+date: "December 2026"
+---
+
+**Code:** https://github.com/salmankoshy/maaden (branch `final`). Every number in this report comes from `results/credit.json`; `docs/final_report_generated.md` lists each one next to its key. Every input is in `inputs/assumptions.csv` with its source and page, and each modeling choice has a numbered entry in `docs/decisions.md`.
+
+## 1. Summary
+
+Ma'aden, Saudi Arabia's state-backed mining company, plans a large multi-year capex program while its earnings depend on three volatile prices: aluminium, phosphate fertilizer (DAP) and gold. I asked a lender's question. How much constant annual capex can the balance sheet carry over 2026 to 2030 before net debt to EBITDA rises above 3.0x, and which policies buy the most headroom? I built a debt waterfall from Ma'aden's audited FY2025 statements and drove it with correlated commodity price simulations (10,000 antithetic paths for the capex grid and 100,000 for the frontier search, seed 42). Every capex level, policy and sensitivity uses the same pre-drawn shocks, so every comparison is paired.
+
+The answer depends less on any policy than on one cost assumption that the filings do not pin down: the share of a commodity revenue change that reaches EBITDA, which I call pass-through. The largest capex that keeps the probability of breaching 3.0x at or below 5% is SAR 9.2bn a year at pass-through 0.5, SAR 4.9bn at 0.75, and none at 1.0, where even zero capex sits on the 5% limit. The 2026 guidance level of SAR 15.5bn a year is above even the 10% frontier at every pass-through I tested. FY2025 actual capex was SAR 6.9bn, less than half of guidance, and at that level the breach probability ranges from 0.71% to 22.60% across pass-through. Adding EBITDA from the Phosphate 3 plant raises the frontier by 0.5 to 1bn, and hedging and deferral move it by less than pass-through does. For a lender the most valuable next input is the cost split that pins down pass-through.
+
+## 2. Problem and motivation
+
+At 31 December 2025, Ma'aden's net debt was SAR 21,626m against FY2025 EBITDA of SAR 16,159m, so leverage was 1.34x. Net debt excludes leases, which matches the company's own definition and its reported 1.3x. Management's stated target range is 2.0x to 3.0x. Loan covenant levels are not disclosed (FY25 financial statements, Note 35.13), so I treat 3.0x as a management ceiling, not a covenant.
+
+I framed this as a lender's question because the starting balance sheet is not the risk. At FY2025 net debt, EBITDA would need to fall about 55% (55.4% exactly) before leverage reached 3.0x. A price shock alone rarely does that. Breach risk comes from capex funded with new debt, which raises the numerator every year that capex exceeds free cash flow. The useful output is therefore not one breach probability but the largest capex that keeps the breach probability at or below a limit. That is a chance-constrained problem: choose the largest capex $s$ such that $P(\max_t L_t(s) > 3.0) \le 5\%$, where the probability can only be estimated by simulation.
+
+A deterministic check already shows the tension. If EBITDA stayed flat at the FY2025 level, leverage would reach 3.0x by 2030 at a constant capex of SAR 17,113m a year, about 10% above the 2026 guidance of SAR 15,500m. If EBITDA were 20% lower, the breakeven would fall to SAR 12,596m. EBITDA does not stay flat, so the real question is probabilistic.
+
+The timing matters. Ma'aden's Q2 2026 DAP output fell 28% year on year, which the company attributed to sulfur supply and logistics, and which coincided with the 2026 disruption of shipping through the Strait of Hormuz. Group EBITDA still rose because DAP prices rose. That interaction between volumes, prices and costs is exactly what this model stresses.
+
+## 3. Data
+
+All financial inputs come from Ma'aden's public filings in `source/`, recorded with source and page in `inputs/assumptions.csv`:
+
+- FY2025 audited consolidated financial statements (Integrated Report 2025): borrowings, cash, leases, maturity profile (Note 35.10), currency split (Note 35.11), fixed and floating debt (Note 46.1.2), commodity price sensitivity (Note 46.1.3), D&A, tax, zakat, severance fees and capex.
+- The H1 2026 condensed interim financial statements, used only for the H1-26 re-anchor sensitivity.
+- Quarterly results releases for Q3 2025, FY2025, Q1 2026 and Q2 2026: segment revenue and EBITDA, production volumes and realized prices.
+- Monthly commodity prices from the World Bank Pink Sheet (aluminium, DAP and gold, 2010 onward), US CPI for the real-price model, and SOFR for the rate model. These are committed snapshots; the pipeline never downloads anything.
+
+Key balance-sheet facts used throughout: 70.4% of debt principal is floating rate, because the sukuk and the SIDF loans are fixed and no interest-rate swaps were held at year end. 47.1% of drawn debt is in US dollars. Liquidity (cash, time deposits and undrawn facilities) is SAR 25.3bn.
+
+Before writing the final results I checked the inputs that an independent audit had flagged against the PDFs, line by line (`docs/input_verification.md`). Every value matched. Two items needed a judgment rather than a correction. The sukuk row in Note 35.11 is labelled "(SAR)" but the issuance note says it is a USD 1.5bn issue, so I classify it as USD. The 2026 capex guidance is SAR 15,500m in the FY2025 release but "approximately USD 4.2 billion" (SAR 15,750m) in the Q1 2026 release; I kept 15,500 as the base marker and report 15,750 as a named case.
+
+Some inputs have no filing source. Each is labelled ASSUMPTION or ANALYST in `assumptions.csv` and has a reason in `docs/decisions.md`. The ones that move results are the 3.0x ceiling, the pass-through axis and the Phosphate 3 capacity and ramp.
+
+## 4. Methods
+
+**Debt waterfall.** Each year, EBITDA minus interest on opening debt, minus tax at the effective rate (floored at zero), minus capex and minority dividends, gives free cash flow. Debt absorbs any shortfall and maturities are refinanced. Leverage is $L_t = (D_t - \text{cash}_t)/\text{EBITDA}_t$, tested at each 31 December from 2026 to 2030. Breakeven capex is found by bisection.
+
+**Segment EBITDA under price shocks.** For each segment,
+$$
+\text{EBITDA}_t = \text{EBITDA}_{\text{FY25}} + \beta \cdot \text{(revenue slope)} \cdot (P_t - P_{\text{FY25}}),
+$$
+where the revenue slope is FY2025 production times the realized price basis times the exchange rate, and $\beta$ is pass-through. $\beta = 1$ means costs are fixed, so a price fall hits EBITDA in full. I report every result at $\beta$ = 0.5, 0.75 and 1.0 on the same draws, plus a case calibrated to Note 46.1.3 (section 6.3).
+
+**Price models.** The base model is zero-drift correlated geometric Brownian motion (GBM), with volatilities and correlations estimated from monthly log returns since 2010. As a model-risk check I fit a mean-reverting Ornstein-Uhlenbeck (AR(1)) model to CPI-deflated log prices with a small-sample bias correction. Input diagnostics include Q-Q plots and Lilliefors tests on returns.
+
+**Policies.** (1) A zero-cost aluminium collar priced with Black-76, with the floor at 90% of the forward and the call strike solved so the premiums match, plus an arithmetic-average (Asian) version priced by Monte Carlo with the geometric-average closed form as a control variate. (2) Capex deferral, which defers part of next year's capex when leverage crosses a trigger. (3) Interest-rate swaps, with floating rates simulated by a Vasicek model fitted to SOFR. The riyal's dollar peg ties Saudi rates to US rates, so SOFR captures the common factor.
+
+**Export disruptions.** Compound Poisson outages with exponential durations (triangular as a check), applied as a scenario grid informed by four historical events. The frequencies are not calibrated.
+
+**Selection and optimization.** The capex frontier is the largest constant capex whose 95% upper confidence bound on breach probability is at or below the limit (5% or 10%). It is found by sample average approximation on a capex grid and re-checked on a fresh random stream and at doubled sample size. Eighteen policy configurations are screened with subset selection and the Kim-Nelson fully sequential procedure with a 1-percentage-point indifference zone.
+
+## 5. Simulation design and major design decisions
+
+**Simulation design.**
+
+- **Common random numbers.** One pre-drawn array of standard normals is used for every capex level, policy, pass-through value and sensitivity, so comparisons are paired and their confidence intervals are tight.
+- **Antithetic variates.** Paths come in pairs $(Z, -Z)$. Only the $n/2$ pair means are independent, so every interval is computed on pair means. Proportions use a normal interval on pair means; quantiles use a bootstrap that resamples whole pairs; a zero-hit proportion gets the rule-of-three upper bound $3/(n/2)$.
+- **Sample sizes.** 10,000 paths for the capex grid and sensitivities, 100,000 for the frontier search and the filing-calibrated case, and two independent 1,000,000-path runs for the zero-capex edge case. A pilot of $n_0 = 100$ sized the runs with $n \ge z^2 \hat\sigma^2 / \varepsilon^2$: for a half-width of 0.5 points I need 12,576 antithetic paths against 38,044 independent ones.
+- **Variance reduction, measured at equal $n$ ($\beta$ = 1.0).** Antithetic sampling helps at guidance capex (variance reduction factor 3.7 (3.6 to 3.8)) but barely in the zero-capex tail (1.06 (1.04 to 1.07)). Common random numbers reduce the variance of a SAR 500m capex comparison by a factor of 26.5 (26.1 to 26.9). The geometric control variate reduces Asian option pricing variance by a factor of 583 (578 to 588). Importance sampling reduces the variance of the rare breach probabilities by a factor of 3.7 to 7.5 at $eta$ = 1.0, depending on the capex level and threshold.
+- **Validation.** A rolling-origin backtest refits the price models every month on 10-year windows and checks whether realized prices fall inside the simulated 12-month 5th to 95th percentile band. The whole pipeline reproduces byte-identical tables from a fresh clone.
+
+**Major design decisions.** Each has a plain-language reason in `docs/decisions.md`; the section number is in brackets.
+
+- **Leverage ceiling, not covenant** [7, 21]. Covenant levels are not disclosed, so 3.0x, the top of management's target range, is a ceiling. 2.5x is a second threshold.
+- **Annual waterfall, 2026 to 2030** [12, 13, 21]. The leverage target is reported annually, and monthly steps add noise rather than decisions.
+- **Constant capex on a grid** [23, 52, 60]. The filings give no project-by-project schedule, so capex is a constant annual amount from 0 to 22bn, with guidance, FY2025 actual and the H1 2026 run-rate as named points.
+- **Correlated zero-drift GBM** [9, 25, 47]. Unit-root tests do not reject a random walk for DAP and gold, and zero nominal drift avoids an unsourced inflation forecast.
+- **Pass-through as an axis** [43, 55, 58]. Regression cannot identify it (section 9) and the filing note measures something else, so I show the whole range.
+- **Upper-confidence-bound frontier** [39, 54]. A lender wants confidence that the limit holds, not a coin flip at the edge (section 9).
+- **FY2025 audited base** [62]. The H1 2026 interim is newer but unaudited, so it is a labelled sensitivity.
+- **Phosphate 3 ramp switchable and off in the base** [59]. Its timing is sourced but its size is not.
+
+## 6. Results
+
+### 6.1 Pass-through matters more than any policy
+
+| Probability leverage exceeds 3.0x by 2030 (95% CI) | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 (costs fixed) | Note 46.1.3 case |
+|---|---|---|---|---|
+| Zero capex | 0.00% (0.00 to 0.06%) | 0.29% (0.18 to 0.40%) | 5.22% (4.80 to 5.64%) | 0.00% (0.00 to 0.06%) |
+| SAR 15.5bn a year (2026 guidance) | 46.45% (46.06 to 46.84%) | 52.70% (52.27 to 53.13%) | 56.57% (56.06 to 57.08%) | 42.79% (42.30 to 43.28%) |
+
+| Capex frontier, no policy | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 | Note 46.1.3 case |
+|---|---|---|---|---|
+| 5% limit, 100,000 paths (UCB to LCB) | 9.2 to 9.3bn | 4.9 to 5.1bn | none (LCB 0.1bn) | 9.9 to 10.0bn |
+| 10% limit, 100,000 paths (UCB to LCB) | 10.4 to 10.5bn | 6.7 to 6.9bn | 2.7 to 2.8bn | 11.2bn |
+
+The breach table uses 10,000 paths. The frontier is the largest capex whose upper confidence bound meets the limit; the second number is the same search on the lower bound, which brackets the sampling uncertainty of the frontier.
+
+At $\beta$ = 1.0, even zero capex sits on the 5% limit. Two independent 1,000,000-path runs give 5.04% (4.99 to 5.08%) and 5.06% (5.02 to 5.10%). Setting DAP volatility to zero removes all of it (0.00%, upper bound 0.006%), so this is a statement about phosphate costs, not about Ma'aden's balance sheet. The paired difference in zero-capex breach between $\beta$ = 1.0 and 0.5 is +5.22 points (+4.80 to +5.64).
+
+![Breach probability versus constant annual capex at three pass-through values](../results/figures/credit_passthrough.png)
+
+### 6.2 Named capex cases
+
+Guidance capex is more than twice what Ma'aden actually spent. I report the breach probability at the capex levels a reader might have in mind, on the same draws.
+
+| P(max L > 3.0x), ramp off (95% CI) | Capex, SAR bn a year | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 | Note 46.1.3 case |
+|---|---|---|---|---|---|
+| FY2025 actual | 6.9 | 0.71% (0.55 to 0.87%) | 10.56% (9.99 to 11.13%) | 22.60% (21.91 to 23.29%) | 0.42% (0.29 to 0.55%) |
+| H1 2026 run-rate | 7.5 | 1.38% (1.15 to 1.61%) | 12.68% (12.08 to 13.28%) | 24.94% (24.25 to 25.63%) | 0.76% (0.59 to 0.93%) |
+| 2026 guidance | 15.5 | 46.45% (46.06 to 46.84%) | 52.70% (52.27 to 53.13%) | 56.57% (56.06 to 57.08%) | 42.79% (42.30 to 43.28%) |
+| Q1 2026 guidance (USD 4.2bn) | 15.75 | 48.60% (48.24 to 48.96%) | 54.09% (53.63 to 54.55%) | 57.37% (56.84 to 57.90%) | 44.58% (44.13 to 45.03%) |
+
+The H1 2026 run-rate simply doubles the half year, so it is a level, not a forecast.
+
+### 6.3 Sensitivities beside the base
+
+| Case | Zero capex | Guidance capex | 5% frontier, grid (UCB to LCB) | 10% frontier, grid |
+|---|---|---|---|---|
+| Base, $\beta$ = 0.75 | 0.29% (0.18 to 0.40%) | 52.70% (52.27 to 53.13%) | 4.5bn | 6.5bn |
+| Phosphate 3 ramp on, $\beta$ = 0.50 | 0.00% (0.00 to 0.06%) | 34.97% (34.33 to 35.61%) | 9.5 to 10.0bn | 11.0 to 11.5bn |
+| Phosphate 3 ramp on, $\beta$ = 0.75 | 0.25% (0.15 to 0.35%) | 45.85% (45.39 to 46.31%) | 5.0bn | 7.0 to 7.5bn |
+| Phosphate 3 ramp on, $\beta$ = 1.00 | 5.36% (4.93 to 5.79%) | 52.36% (51.90 to 52.82%) | none (LCB 0) | 2.5 to 3.0bn |
+| Note 46.1.3 case, 100,000 paths | 0.00% (0.00 to 0.006%) | 42.11% (41.95 to 42.27%) | 9.5bn | 11.0bn |
+| Note 46.1.3 case, ramp on | 0.00% (0.00 to 0.06%) | 27.87% (27.18 to 28.56%) | 11.0 to 11.5bn | 12.5bn |
+| H1 2026 re-anchor, $\beta$ = 0.75 | 0.78% (0.61 to 0.95%) | 49.34% (48.95 to 49.73%) | 4.0 to 4.5bn | 6.0 to 6.5bn |
+| H1 2026 re-anchor, $\beta$ = 1.00 | 6.48% (6.01 to 6.95%) | 54.02% (53.55 to 54.49%) | none | 1.5 to 2.0bn |
+
+**Phosphate 3 ramp.** In the base, capex adds debt but no EBITDA. The ramp switch adds output from the new phosphate plant starting in 2027, the one sourced fact, at an assumed 1,500 thousand tonnes of capacity reaching 90% by 2030, earning the FY2025 phosphate EBITDA per tonne. On the same draws it cuts guidance-case breach by 11.48 points (10.88 to 12.08) at $eta$ = 0.5, 6.85 points (6.28 to 7.42) at 0.75 and 4.21 points (3.79 to 4.63) at 1.0 and raises the frontier by about 0.5 to 1bn. At $\beta$ = 1.0 it slightly raises zero-capex breach, because more tonnes mean more exposure to the DAP price.
+
+**Note 46.1.3 case.** The company's own sensitivity note gives the profit effect of a 10% price move. Divided by 10% of FY2025 segment revenue it implies 0.92 for aluminium, 1.00 for gold and 0.17 for phosphate. I spent a bounded half hour looking for the phosphate basis. The phosphate figure is about 17% of segment revenue and matches no disclosed revenue, volume or receivables line, so the likeliest reading is that it covers only provisionally priced sales. I therefore read this case as a lower bound on phosphate exposure, not as evidence that costs absorb DAP moves, and it is not the base (decision 58).
+
+**H1 2026 re-anchor.** Starting from the 30 June 2026 interim balance sheet gives leverage of 1.38x on LTM EBITDA. It raises zero-capex breach but lowers guidance-case breach, because the first model step covers only the second half of 2026 and so spends half a year less capex.
+
+### 6.4 Deferral works, collars and swaps barely move the needle
+
+| Change in P(max L > 3.0x) against no policy, paired (95% CI) | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 |
+|---|---|---|---|
+| Defer 50% of capex above 2.0x (16bn) | -19.97 pts (-20.71 to -19.23) | -9.73 pts (-10.36 to -9.10) | -5.27 pts (-5.75 to -4.79) |
+| 75% aluminium collar (15.5bn) | -0.29 pts (-0.58 to +0.00) | -0.30 pts (-0.56 to -0.04) | -0.37 pts (-0.57 to -0.17) |
+| 50% pay-fixed swap (16bn) | +0.08 pts (-0.08 to +0.24) | +0.04 pts (-0.10 to +0.18) | +0.04 pts (-0.06 to +0.14) | |
+| Outages 0.5 a year, 12-month mean, 50% volume haircut (16bn) | +41.24 pts (+40.62 to +41.86) | +32.84 pts (+32.15 to +33.53) | +25.99 pts (+25.28 to +26.70) |
+
+In the 100,000-path frontier search, the policies move the 5% frontier as follows (UCB rule, no policy first):
+
+| 5% frontier, SAR bn a year (UCB to LCB) | $eta$ = 0.50 | $eta$ = 0.75 | $eta$ = 1.00 | Note 46.1.3 case |
+|---|---|---|---|---|
+| No policy | 9.2 to 9.3 | 4.9 to 5.1 | none (LCB 0.1) | 9.9 to 10.0 |
+| 75% aluminium collar | 9.5 | 5.3 to 5.4 | 0.5 to 0.7 | 10.2 to 10.3 |
+| 75% collar and defer 50% above 2.0x | 11.0 to 11.1 | 5.8 to 5.9 | 0.5 to 0.7 | 12.1 to 12.2 |
+
+At zero capex and a 5% limit, Kim-Nelson selection with a 1-point indifference zone keeps the three 75% collar configurations, with no deferral, 30% deferral above 2.25x and 50% deferral above 2.0x, at every pass-through. The best policy adds at most about 2bn to the frontier, while moving pass-through from 1.0 to 0.5 adds about 9bn.
+
+Deferral is not free. At 16bn and $\beta$ = 1.0 it gives up SAR 163m (161 to 165) of EBITDA a year and leaves a mean deferred backlog of SAR 12.6bn at 2030. Collars help little because they cover only aluminium, while DAP drives most of the downside. Long outages are the largest effect in the grid, but their frequencies are not calibrated.
+
+### 6.5 Model risk
+
+At zero capex and $\beta$ = 1.0, breach probability is 5.22% under GBM but 0.32% (0.21 to 0.43%) under the mean-reverting model. At guidance capex the sign of the OU minus GBM difference flips across pass-through, from -2.96 points at 0.5 to +4.80 points at 1.0. In the rolling backtest the GBM 5th to 95th percentile bands covered realized prices less often than the 90% they claim: aluminium 83% (72 to 94%), DAP 77% (65 to 89%), gold 68% (55 to 81%). The price model is, if anything, too calm.
+
+## 7. Are the results reasonable?
+
+- **Direction.** Breach rises with capex on every curve and with pass-through at low capex, on common draws, and tests check both orderings.
+- **Deterministic anchor.** At zero volatility the simulation reproduces the deterministic waterfall, and the reverse stress test at zero capex matches the bisection breakeven. With EBITDA flat, 2030 leverage at guidance capex is 2.45x, below 3.0x, so the breaches come from price paths, as they should.
+- **Scale of the tail.** At $\beta$ = 1.0, 2.46% (2.16 to 2.76%) of paths end 2030 with EBITDA at or below zero, and the 2030 EBITDA 5th percentile is SAR 2,016m against SAR 16,159m in FY2025. A diversified miner earning nothing for a year is extreme, which is why I label 1.0 a stress. At 0.5 the 5th percentile is SAR 9,087m and no path goes below zero.
+- **Crossing curves.** At very high capex, lower pass-through is slightly worse, because it also damps the price upside that rescues some paths. That is a real feature of the linear model, not a bug.
+- **Against the company's own numbers.** The model's +100bp cost is SAR 228.85m a year on year-end floating debt. The company's figure is SAR 333.83m, more than 1% of all principal, so no year-end balance reproduces it and the note gives no basis. I report both rather than reconcile them.
+- **What is missing.** Segment EBITDA is linear in price with no curtailment or cost floor, so at $\beta$ = 1.0 phosphate EBITDA turns negative after the DAP price roughly halves. That inflates the $\beta$ = 1.0 tail.
+
+## 8. Software packages, alternatives and trade-offs
+
+The model is plain Python 3.13: NumPy for the simulation arrays, SciPy for distributions, root finding and statistical tests, pandas for inputs and tables, statsmodels for regressions, ADF tests and Newey-West errors, matplotlib for figures, openpyxl for the formula-live Excel model, python-pptx for the slide deck and pytest for 200-plus tests. Versions are pinned in `requirements.txt`.
+
+| Choice | Alternative | Why this one |
+|---|---|---|
+| Python and NumPy, vectorized over paths | Excel with @RISK, or Arena or Simio | Every policy and sensitivity needs the same pre-drawn shocks; arrays make common random numbers trivial and the run reproducible from one command. The Excel model is kept for the deterministic core so a reader can audit it |
+| Annual steps | Monthly with a quarterly LTM test (built in v0.1) | The leverage target is annual; monthly paths added noise, not decisions |
+| GBM with zero drift | OU on real prices | Unit-root tests do not reject GBM for DAP and gold; OU is run beside it as model risk |
+| Pass-through axis | One estimated value | Six quarters cannot estimate it |
+| SOFR Vasicek | SAIBOR series | No SAIBOR history was available; the peg ties the two |
+| UCB frontier | Point-estimate frontier | The point estimate flips feasibility with the seed at the edge |
+| Kim-Nelson plus subset selection | Pick the best point estimate | Controls the chance of picking a worse policy within a 1-point indifference zone |
+| Documents generated from the results file | Typed numbers | A rebuild cannot leave a stale number behind; tests check every cited key |
+
+The cost of this approach is speed of iteration. The full rerun with two 1,000,000-path checks and the policy search at four pass-through cases takes far longer than a spreadsheet recalculation, so I cache the heavy items and rerun them only with `--full`.
+
+## 9. Challenges
+
+**(a) An estimate sitting on the limit.** With costs fixed, zero-capex breach came out at almost exactly 5%. At 10,000 paths that made feasibility flip with the seed: one draw said zero capex was allowed, another said it was not. That is not a numerical accident. When the true probability is on the limit, a point estimate is above it about half the time. I changed the rule so that a capex level is feasible only if the 95% upper confidence bound on its breach probability is at or below the limit, and I ran two independent 1,000,000-path runs to confirm that the true value is on the edge. The same episode showed that the 5% came from one assumption, fixed phosphate costs, which led me to treat pass-through as an axis. I first tried to estimate pass-through by regressing quarterly segment EBITDA on price times volume, but regression could not identify it. The phosphate estimate was 1.52 with a 95% interval from -2.13 to 5.17.
+
+**(b) A derived input that was wrong.** I first derived the floating share of debt as 82.6%, one minus the sukuk over total principal, on the reasoning that everything except the sukuk floats. A post-build review of Note 46.1.2 showed fixed-rate borrowings of SAR 9,643.64m, which include the SIDF loans as well as the sukuk, so the floating share is 70.4%. The model's +100bp cost is now SAR 228.85m a year. The inputs I spot-checked against the filings all matched. The lesson is that checking copied values does not catch an error in a derived quantity, because the derivation, not the copy, carried the mistake.
+
+**(c) Other problems.** At pass-through 0.5, zero-capex breach is so rare that the pilot run saw no breaches, so one-step cross-entropy importance sampling had nothing to tilt toward; a multi-level version fixed it. Zero-hit estimates first printed a [0, 0] interval, which claims certainty; they now carry the rule-of-three bound over pairs. Several pages of the integrated report have no text layer, so I rendered and read them as images.
+
+## 10. What I learned
+
+- **One unobserved assumption outweighed every policy.** Pass-through moved zero-capex breach from 0.00% to 5.22%, while the best collar moved it by less than half a point. If I had picked one value and moved on, every policy ranking in this report would have rested on it.
+- **Variance reduction depends on where you measure it.** Antithetic pairs cut variance by a factor of 3.7 (3.6 to 3.8) at guidance capex but only 1.06 (1.04 to 1.07) in the zero-capex tail, where breach depends on the joint extreme rather than a symmetric shock. Common random numbers did far more for comparisons than antithetics did for levels.
+- **Confidence intervals are easy to get wrong.** With antithetic pairs the two paths in a pair are dependent, so treating 10,000 paths as 10,000 independent draws understates the error. A proportion with zero hits does not have a zero-width interval. I fixed both after an audit found them.
+- **The choice of price model is itself a result.** GBM and the mean-reverting model disagree by about 5 points at zero capex and change order across pass-through. I now report the gap rather than pick a winner.
+
+## 11. Next steps
+
+If I started again, I would change the order of work:
+
+1. Verify inputs against the filings before writing code, including every derived quantity, not only copied values.
+2. Start with the deterministic waterfall and agree its outputs with the company's reported metrics before adding randomness.
+3. Link capex to EBITDA from the first version. Capex that adds debt but no earnings biases leverage up, and fixing it late changed the frontier.
+4. Prefer disclosed figures over derived ones whenever the filing gives both.
+
+The model itself needs:
+
+5. A time-varying liquidity cap. The SAR 11.25bn revolving facility matures in December 2027, and the model assumes it is renewed.
+6. A decision on the severance fee basis, which is currently income-based with a fixed-charge sensitivity.
+7. Confirmation of the credit rating from Moody's directly; the current source is a news report.
+8. The cost-of-sales split (sulphur, ammonia, alumina, power) to replace the pass-through axis with an estimate per segment, and the Phosphate 3 capacity and ramp from a project schedule.
+
+## 12. Fit to INDENG 174 and IEOR
+
+| Model component | Course material |
+|---|---|
+| GBM as compounded returns, lognormal prices | Lecture 11 |
+| Input fitting, Q-Q plots, Lilliefors instead of K-S with fitted parameters | Lectures 11 and 12 |
+| Dependence as an input, rank correlation | Lecture 12 |
+| Poisson outages via exponential gaps | Lecture 5, Discussion 4 |
+| CIs for proportions; rule of three for zero hits | Lectures 5 and 6, Discussion 3 |
+| Sample size for absolute and relative error | Lectures 10 and 11 |
+| CI for the difference, not overlapping CIs; common random numbers | Lectures 13 and 14 |
+| Statistical versus practical significance (1-point indifference zone) | Lectures 14 and 15 |
+| Ranking and selection (Kim-Nelson), sample average approximation | Lecture 15 |
+| Antithetic variates, control variates, importance sampling | Ross, Simulation, Chapter 9 |
+| Swaps, collars, Black-76, Asian options | IEOR 221 Modules 4, 5, 8 to 10 |
+
+For IEOR more broadly, the project is a decision under uncertainty with a stochastic constraint. The decision variable is capex, the constraint is a breach probability that can only be estimated, and the policies are recourse actions that relax the constraint at a cost. The answer a lender can use is a frontier with its sampling uncertainty attached.
+
+## Appendix A. Sources
+
+- Ma'aden, Integrated Report 2025, including the audited consolidated financial statements, Notes 35, 46 and 47.
+- Ma'aden condensed consolidated interim financial statements for the six months to 30 June 2026.
+- Ma'aden results releases: Q3 2025, FY2025, Q1 2026 and Q2 2026.
+- World Bank Commodity Price Data (Pink Sheet), monthly.
+- US CPI (FRED CPIAUCSL) and SOFR (FRED).
+- Course materials: INDENG 174 Lectures 5 to 15; IEOR 221 Modules 4, 5 and 8 to 10; Ross, Simulation.
+
+Page-level citations for every input are in `inputs/assumptions.csv`, and the line-by-line check is in `docs/input_verification.md`.
+
+## Appendix B. How to run the code
+
+The full instructions are in `HOW_TO_RUN.md`. In short:
+
+```
+git clone https://github.com/salmankoshy/maaden.git
+cd maaden
+git switch final
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/python scripts/run_all.py
+```
+
+`run_all.py` rebuilds every result, table and figure from committed inputs with seed 42 and never downloads data. `run_all.py --full` also recomputes the heavy overnight items.
+
+## Appendix C. AI assistance
+
+AI wrote the code and drafted text. I used Anthropic's Claude, through Claude Code for the code, tests and document drafts and through claude.ai for review and for reading figures from the filings. I chose the question and made the modeling decisions, which are logged with reasons in `docs/decisions.md`. Full transcripts are attached in `docs/ai_transcripts/`.
