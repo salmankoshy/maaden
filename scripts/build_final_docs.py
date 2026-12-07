@@ -1,4 +1,4 @@
-"""Generate docs/final_report.md, docs/credit_memo.md and docs/video_script.md from results/credit.json and
+"""Generate docs/final_report_generated.md (key-cited source for the hand-edited docs/final_report.md), docs/credit_memo.md and docs/video_script.md from results/credit.json and
 inputs/assumptions.csv. Numbers are read, never typed. The report cites key paths inline like the draft; the memo uses
 numbered footnotes so it stays two pages; the video script speaks rounded numbers and lists its keys in a table after
 the script. Prose is a first draft: sections marked REWRITE are for the owner to put in their own words."""
@@ -524,7 +524,9 @@ f"At the end of 2025 Ma'aden's net debt was {lev:.2f} times those earnings.",
             f"With guidance capex the breach chance is between {100 * hl['0.50']:.0f} and {100 * hl['1.00']:.0f} percent.",
             f"Costs fixed is a stress. In that case {100 * gl:.1f} percent of paths end with no earnings at all.",
             "So the question for the lender is not which hedge to buy. It is how Ma'aden's costs move when its prices move.",
-            "There are things I did not model. New projects add earnings over time, and I gave them none. I do not know the covenant terms. And I gave no credit for support from the government or the sovereign fund.",
+            f"Guidance is also more than twice what Ma'aden actually spent in 2025, which was about {val('passthrough.named_capex.by_beta[\"1.00\"].ramp_off.fy25_actual.capex') / 1e3:.1f} billion. At that level the breach chance runs from {speak_pct(val('passthrough.named_capex.by_beta[\"0.50\"].ramp_off.fy25_actual.any_year_high.p'))} to {speak_pct(val('passthrough.named_capex.by_beta[\"1.00\"].ramp_off.fy25_actual.any_year_high.p'))}.",
+            f"New projects also earn money. When I switch on output from the new Phosphate 3 plant, the breach chance at guidance falls from {speak_pct(hl['0.75'])} to {speak_pct(val('passthrough.p3_ramp.by_beta[\"0.75\"].headline[2].any_year.p'))} at pass-through 0.75. The plant's size is my assumption, so it stays a switch and not the base.",
+            "There are things I did not model. I do not know the covenant terms. And I gave no credit for support from the government or the sovereign fund.",
             "Get the cost answer, and the frontier follows. Thank you.",
         ],
     }
@@ -549,11 +551,11 @@ def spoken_lines(text):
 
 def main():
     c = json.loads((ROOT / "results" / "credit.json").read_text())
-    (ROOT / "docs" / "final_report.md").write_text(final_report(c), encoding="utf-8", newline="\n")
+    (ROOT / "docs" / "final_report_generated.md").write_text(final_report(c), encoding="utf-8", newline="\n")
     (ROOT / "docs" / "credit_memo.md").write_text(credit_memo(c), encoding="utf-8", newline="\n")
     script, _ = video_script(c)
     (ROOT / "docs" / "video_script.md").write_text(script, encoding="utf-8", newline="\n")
-    print("wrote docs/final_report.md, docs/credit_memo.md, docs/video_script.md")
+    print("wrote docs/final_report_generated.md, docs/credit_memo.md, docs/video_script.md")
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ def test_video_script_is_speakable_and_ten_minutes(c):
 
 
 def test_no_placeholder_or_held_flat_forecast_in_docs():
-    for name in ("draft_report.md", "final_report.md", "credit_memo.md", "video_script.md", "slides_outline.md", "interview_qa.md"):
+    for name in ("draft_report.md", "final_report.md", "final_report_generated.md", "credit_memo.md", "video_script.md", "slides_outline.md", "interview_qa.md"):
         t = (ROOT / "docs" / name).read_text(encoding="utf-8")
         assert "PLACEHOLDER" not in t, name
         assert "held flat (assumption)" not in t, name

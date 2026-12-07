@@ -54,7 +54,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 
 2026 capex guidance (SAR 15,500m) sits about 10% below the 3.0x breakeven of SAR 17,113m.
 
-**Rate sensitivity.** +100 bp on the floating share costs SAR 228.9m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,861. Applied to all debt it would be 16,755. The company's own +100 bp figure (FS Note 46.1.2) is SAR 333.83m, 1.46% of year-end variable borrowings and more than 1% of all principal (325.29); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
+**Rate sensitivity.** 70.4% of principal is floating (FS Note 46.1.2 gives fixed-rate borrowings, the sukuk and SIDF loans, directly; an earlier derived figure of 82.6% treated SIDF as floating and is superseded, decisions 53). +100 bp on the floating share costs SAR 228.85m a year on today's principal and lowers the flat-EBITDA 3.0x breakeven from 17,113 to 16,861. Applied to all debt it would be 16,755. The company's own +100 bp figure (FS Note 46.1.2) is SAR 333.83m, 1.46% of year-end variable borrowings and more than 1% of all principal (325.29); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
 
 **Maturity wall.** 23.4% of principal falls due in 2030.
 
@@ -74,7 +74,7 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 **Caveats**
 
 - EBITDA is flat at FY25 (or a fixed multiple of it). Not a forecast.
-- No EBITDA from new capacity: capex adds debt but earns nothing inside the horizon, although Phosphate 3 Phase 1 is due online by end-2026 (Q2-26 release p.1). This drives breach at high capex more than price risk does (audit F3).
+- No EBITDA from new capacity: capex adds debt but earns nothing inside the horizon, although Phosphate 3 Phase 1 is due online by end-2026 (Q2-26 release p.1). This drives breach at high capex more than price risk does (audit F3). A switchable Phosphate 3 ramp with an ASSUMPTION capacity is reported beside the base (decision 59).
 - Refinancing is assumed: maturities roll, so gross debt moves with free cash flow only.
 - FY25 audited balance sheet. The H1-26 interim is in `source/` but not ingested (leverage on it is about 1.38x by the audit's arithmetic, `docs/AUDIT.md` F2).
 - Covenants are undisclosed. 3.0x is the top of management's target range, a management ceiling and not a covenant.
@@ -117,7 +117,7 @@ Breach curve, capex held at 2026 guidance (assumption): [figure](results/figures
 **Caveats**
 
 - Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. Unit-root tests do not reject this, but they have low power (`docs/decisions.md` section 25).
-- No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
+- No new-capacity EBITDA in the base: capex adds debt but earns nothing inside the horizon. The Phosphate 3 ramp switch (decision 59) is a sensitivity.
 - Pass-through is not estimated: quarterly regressions cannot pin it (`passthrough_regression`), so results span 0.5 to 1.0. FY25 production is held constant, so there is no volume response.
 - Refinancing is assumed, as in the deterministic core.
 - Sigma is monthly volatility x sqrt(12), which is below the 12-month volatility in the same data (`docs/decisions.md` section 25). Each annual price is one GBM step used as a full-year average.
@@ -145,7 +145,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25; the H1-26 interim is in `source/` but not ingested. The reported-basis leverage divides Dec-25 net debt by LTM-to-Jun-26 EBITDA, a period mismatch.
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git ddcbc67)
+### Results (seed 42, git 7d050e7)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 
@@ -181,4 +181,4 @@ python scripts/build_readme.py   # regenerates this file from the result files
 `run_all.py` never fetches data. Inputs are in `inputs/` (sourced, see `assumptions.csv`); modeling choices in `docs/decisions.md`.
 
 ## AI assistance
-Built with Anthropic's Claude: Claude Code for code and tests, Claude chat for review and filing extraction. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md).
+AI credit: Anthropic's Claude (Claude Code and claude.ai) wrote the code and tests and drafted the documents. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md). Full AI transcripts are in docs/ai_transcripts/.

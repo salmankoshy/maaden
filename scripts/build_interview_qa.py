@@ -111,8 +111,8 @@ def _core_items(c):
          "My model gives no credit for support: it is a standalone cash view, so it speaks to the baa3 part, not the Baa1.",
          "not modeled", "pif_stake (31-Dec-25), FY25 FS p.174; moodys_issuer_rating, moodys_standalone (06-Feb-2025), Argaam (secondary report of the Moody's action)"),
         ("What does the model ignore?",
-         "It ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. "
-         "It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the FY25 balance sheet because H1-26 is still pending.",
+         "In the base it ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. A switchable Phosphate 3 ramp with an assumed capacity is reported as a sensitivity. "
+         "It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the audited FY25 balance sheet; the unaudited H1-26 interim is a labelled sensitivity.",
          "scope statement", "docs/decisions.md sections 21, 23, 24"),
         ("Why should I trust your numbers?",
          "Every input sits in one file with its source and page, the code has no hard-coded financial numbers, and tests pin each published result. The same seed gives the same results every run. "

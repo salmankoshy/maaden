@@ -123,7 +123,7 @@ PIF is the Public Investment Fund, Saudi Arabia's sovereign wealth fund. It owne
 
 ## 18. What does the model ignore?
 
-It ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the FY25 balance sheet because H1-26 is still pending.
+In the base it ignores EBITDA from new capacity, which is conservative because capex adds debt but earns nothing inside the horizon. A switchable Phosphate 3 ramp with an assumed capacity is reported as a sensitivity. It also ignores refinancing risk, new facilities, dividends to Ma'aden's own shareholders, joint venture spending, swaps, sovereign support, and any management response such as cutting capex. It uses the audited FY25 balance sheet; the unaudited H1-26 interim is a labelled sensitivity.
 
 - Formula: scope statement
 - Source: docs/decisions.md sections 21, 23, 24

@@ -27,7 +27,7 @@
 
 - Claim: Six quarters give intervals that contain both 0.5 and 1.0.
 - Figure: `results/figures/credit_passthrough_regression.png`
-- Support: Aluminium 0.651 (-0.324 to 1.63); phosphate 1.52 (-2.13 to 5.17). FY25 sensitivity note implies phosphate 0.166, aluminium 0.916, gold 1 (basis not stated).
+- Support: Aluminium 0.651 (-0.324 to 1.63); phosphate 1.52 (-2.13 to 5.17). FY25 sensitivity note implies phosphate 0.166, aluminium 0.916, gold 1 (phosphate figure covers only part of segment revenue; decision 58).
 - Keys: `passthrough_regression.segments`, `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment`
 
 ## 5. Collars buy little

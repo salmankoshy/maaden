@@ -47,7 +47,7 @@ How much capex can Ma'aden carry before leverage crosses its own ceiling? Base: 
 
 2026 capex guidance (SAR {b['capex_guidance_2026']:,.0f}m) sits about {gap_5:.0f}% below the {th['high']}x breakeven of SAR {flat['breakeven_capex']:,.0f}m.
 
-**Rate sensitivity.** +{b['shock_bp']:.0f} bp on the floating share costs SAR {m['rate_shock_cost']:,.1f}m a year on today's principal and lowers the flat-EBITDA {th['high']}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. Applied to all debt it would be {flat['breakeven_capex_shock_all_debt']:,.0f}. The company's own +100 bp figure (FS Note 46.1.2) is SAR {c['rate_sensitivity_vs_filing']['31-Dec-25']['filing']:,.2f}m, {100 * c['rate_sensitivity_vs_filing']['31-Dec-25']['filing_over_variable']:.2f}% of year-end variable borrowings and more than 1% of all principal ({c['rate_sensitivity_vs_filing']['31-Dec-25']['all_principal_year_end']:,.2f}); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
+**Rate sensitivity.** {100 * m['floating_share']:.1f}% of principal is floating (FS Note 46.1.2 gives fixed-rate borrowings, the sukuk and SIDF loans, directly; an earlier derived figure of 82.6% treated SIDF as floating and is superseded, decisions 53). +{b['shock_bp']:.0f} bp on the floating share costs SAR {m['rate_shock_cost']:,.2f}m a year on today's principal and lowers the flat-EBITDA {th['high']}x breakeven from {flat['breakeven_capex']:,.0f} to {flat['breakeven_capex_shock_floating']:,.0f}. Applied to all debt it would be {flat['breakeven_capex_shock_all_debt']:,.0f}. The company's own +100 bp figure (FS Note 46.1.2) is SAR {c['rate_sensitivity_vs_filing']['31-Dec-25']['filing']:,.2f}m, {100 * c['rate_sensitivity_vs_filing']['31-Dec-25']['filing_over_variable']:.2f}% of year-end variable borrowings and more than 1% of all principal ({c['rate_sensitivity_vs_filing']['31-Dec-25']['all_principal_year_end']:,.2f}); its basis is not stated, so the gap is reported, not reconciled (FY24 shows the same pattern).
 
 **Maturity wall.** {100 * wall['share']:.1f}% of principal falls due in 2030.
 
@@ -62,7 +62,7 @@ Excel version: [results/maaden_credit_model.xlsx](results/maaden_credit_model.xl
 **Caveats**
 
 - EBITDA is flat at FY25 (or a fixed multiple of it). Not a forecast.
-- No EBITDA from new capacity: capex adds debt but earns nothing inside the horizon, although Phosphate 3 Phase 1 is due online by end-2026 (Q2-26 release p.1). This drives breach at high capex more than price risk does (audit F3).
+- No EBITDA from new capacity: capex adds debt but earns nothing inside the horizon, although Phosphate 3 Phase 1 is due online by end-2026 (Q2-26 release p.1). This drives breach at high capex more than price risk does (audit F3). A switchable Phosphate 3 ramp with an ASSUMPTION capacity is reported beside the base (decision 59).
 - Refinancing is assumed: maturities roll, so gross debt moves with free cash flow only.
 - FY25 audited balance sheet. The H1-26 interim is in `source/` but not ingested (leverage on it is about 1.38x by the audit's arithmetic, `docs/AUDIT.md` F2).
 - Covenants are undisclosed. {th['high']}x is the top of management's target range, a management ceiling and not a covenant.
@@ -121,7 +121,7 @@ Breach curve, {s['breach_curve']['label']}: [figure](results/figures/credit_mc_b
 **Caveats**
 
 - Zero drift and no mean reversion: price shocks persist, so the spread keeps widening over five years. Unit-root tests do not reject this, but they have low power (`docs/decisions.md` section 25).
-- No new-capacity EBITDA: capex adds debt but earns nothing inside the horizon.
+- No new-capacity EBITDA in the base: capex adds debt but earns nothing inside the horizon. The Phosphate 3 ramp switch (decision 59) is a sensitivity.
 - Pass-through is not estimated: quarterly regressions cannot pin it (`passthrough_regression`), so results span 0.5 to 1.0. FY25 production is held constant, so there is no volume response.
 - Refinancing is assumed, as in the deterministic core.
 - Sigma is monthly volatility x sqrt(12), which is below the 12-month volatility in the same data (`docs/decisions.md` section 25). Each annual price is one GBM step used as a full-year average.
@@ -244,7 +244,7 @@ python scripts/build_readme.py   # regenerates this file from the result files
 `run_all.py` never fetches data. Inputs are in `inputs/` (sourced, see `assumptions.csv`); modeling choices in `docs/decisions.md`.
 
 ## AI assistance
-Built with Anthropic's Claude: Claude Code for code and tests, Claude chat for review and filing extraction. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md).
+AI credit: Anthropic's Claude (Claude Code and claude.ai) wrote the code and tests and drafted the documents. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md). Full AI transcripts are in docs/ai_transcripts/.
 """
     (ROOT / "README.md").write_text(text, encoding="utf-8", newline="\n")
     print("wrote README.md")

@@ -70,7 +70,7 @@ Phosphate is worse, because the Hormuz closure cut volumes while prices rose. Th
 
 Gold looks closer to one, which makes sense. Mining costs do not rise because the gold price does.
 
-The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it implies a pass-through of about 0.17. It does not say what price or volume it uses, so I show it as a separate case. In that case the frontier at 5 percent is about 10 billion riyals, close to my low end.
+The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it covers only about 0.17 of segment revenue, which looks like provisionally priced sales only. So I show it as a separate case, and read it as a floor on phosphate risk. In that case the frontier at 5 percent is about 10 billion riyals, close to my low end.
 
 That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power, and the basis of that sensitivity table.
 
@@ -124,7 +124,11 @@ Costs fixed is a stress. In that case 2.5 percent of paths end with no earnings 
 
 So the question for the lender is not which hedge to buy. It is how Ma'aden's costs move when its prices move.
 
-There are things I did not model. New projects add earnings over time, and I gave them none. I do not know the covenant terms. And I gave no credit for support from the government or the sovereign fund.
+Guidance is also more than twice what Ma'aden actually spent in 2025, which was about 6.9 billion. At that level the breach chance runs from 0.7 percent to 22.6 percent.
+
+New projects also earn money. When I switch on output from the new Phosphate 3 plant, the breach chance at guidance falls from 52.7 percent to 45.9 percent at pass-through 0.75. The plant's size is my assumption, so it stays a switch and not the base.
+
+There are things I did not model. I do not know the covenant terms. And I gave no credit for support from the government or the sovereign fund.
 
 Get the cost answer, and the frontier follows. Thank you.
 
@@ -168,3 +172,7 @@ Total 10:00.
 | `overnight.q9_deferral.rows[298].ebitda_forgone_per_year.mean` | 163 |
 | `overnight.q9_deferral.rows[298].mean_backlog_2030` | 12,650 |
 | `metrics.floating_share` | 0.7035 |
+| `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.capex` | 6,908 |
+| `passthrough.named_capex.by_beta["0.50"].ramp_off.fy25_actual.any_year_high.p` | 0.0071 |
+| `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.any_year_high.p` | 0.226 |
+| `passthrough.p3_ramp.by_beta["0.75"].headline[2].any_year.p` | 0.4585 |

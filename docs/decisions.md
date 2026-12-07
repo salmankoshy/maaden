@@ -427,3 +427,7 @@ The Note 46.1.3 case (per-segment pass-through 0.916 / 0.166 / 1.000, decisions 
 Q12 (18 policy configs, Vasicek rates, KN selection and the UCB frontier) now also runs at the filing betas as an extra overnight pass (`overnight.q12_optimize__filing`, table `credit_q12_frontier_filing.csv`). Like the 0.5 and 0.75 passes, it skips the 1M-path edge check. Plain reason: the 10,000-path Tier 2 grid gives the frontier only to 0.5bn and the policy frontier had not been run at this case.
 
 Read the case as a lower bound on phosphate exposure (decisions 58), not as a calibration.
+
+## 64. Hand-written final report beside the generated one (Dec 7 run)
+
+`scripts/build_final_docs.py` used to overwrite `docs/final_report.md` on every rebuild. It now writes `docs/final_report_generated.md`, which keeps every number next to its `credit.json` key and is still checked by the tests. `docs/final_report.md` is the submitted report, written from `docs/draft_report_submit.md` in the course structure, and every number in it is copied from the generated file or read from `credit.json`. Plain reason: a rebuild must never erase the owner's prose, and the keyed file is the audit trail for the prose one.
