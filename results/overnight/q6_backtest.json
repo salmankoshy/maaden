@@ -230,7 +230,23 @@
         1268.860706268265
       ],
       "share_months_inside_gbm": 0.5277777777777778,
-      "share_months_inside_ou": 0.5555555555555556
+      "share_months_inside_gbm_ci": [
+        0.19587962951003995,
+        0.8596759260455156
+      ],
+      "share_months_inside_gbm_count": [
+        19,
+        36
+      ],
+      "share_months_inside_ou": 0.5555555555555556,
+      "share_months_inside_ou_ci": [
+        0.22976760465046803,
+        0.8813435064606432
+      ],
+      "share_months_inside_ou_count": [
+        20,
+        36
+      ]
     },
     "dap": {
       "actual": [
@@ -462,7 +478,23 @@
         142.15638383591764
       ],
       "share_months_inside_gbm": 0.16666666666666666,
-      "share_months_inside_ou": 0.19444444444444445
+      "share_months_inside_gbm_ci": [
+        0.0,
+        0.42128029130395384
+      ],
+      "share_months_inside_gbm_count": [
+        6,
+        36
+      ],
+      "share_months_inside_ou": 0.19444444444444445,
+      "share_months_inside_ou_ci": [
+        0.0,
+        0.4934009253160997
+      ],
+      "share_months_inside_ou_count": [
+        7,
+        36
+      ]
     },
     "gold": {
       "actual": [
@@ -694,7 +726,23 @@
         1238.5729223446237
       ],
       "share_months_inside_gbm": 0.6388888888888888,
-      "share_months_inside_ou": 0.7222222222222222
+      "share_months_inside_gbm_ci": [
+        0.29879488272888394,
+        0.9789828950488937
+      ],
+      "share_months_inside_gbm_count": [
+        23,
+        36
+      ],
+      "share_months_inside_ou": 0.7222222222222222,
+      "share_months_inside_ou_ci": [
+        0.37341965491411366,
+        1.0
+      ],
+      "share_months_inside_ou_count": [
+        26,
+        36
+      ]
     }
   },
   "horizon_months": 12,

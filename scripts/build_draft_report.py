@@ -319,7 +319,7 @@ def slide_support(c):
          + fmt(n.v("passthrough_regression.segments.dap.price_x_volume.hi"), "num") + "). FY25 sensitivity note implies phosphate "
          + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap"), "num") + ", aluminium "
          + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.aluminum"), "num") + ", gold "
-         + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.gold"), "num") + " (basis not stated).",
+         + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.gold"), "num") + " (phosphate figure covers only part of segment revenue; decision 58).",
          "`passthrough_regression.segments`, `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment`"),
         (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}.",
          cite(lambda b: k.q12(b) + '["gbm_0.05"]')),
