@@ -1,0 +1,63 @@
+# How to run
+
+These steps rebuild every result, table, figure, the Excel model and the slide deck from the committed inputs. Nothing is downloaded. Commands are for Windows PowerShell or Git Bash; on macOS or Linux replace `.venv/Scripts/python` with `.venv/bin/python`.
+
+## 1. Get the code and a Python environment
+
+Python 3.11 or newer is needed (the results were produced with Python 3.13.2).
+
+```
+git clone https://github.com/salmankoshy/maaden.git
+cd maaden
+git switch final
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+```
+
+## 2. Run the tests
+
+```
+.venv/Scripts/python -m pytest -q
+```
+
+All tests should pass in one to two minutes. Tests write to a temporary folder, not to `results/`.
+
+## 3. Rebuild the results
+
+```
+.venv/Scripts/python scripts/run_all.py
+```
+
+This runs the deterministic credit model, the Tier 2 Monte Carlo grid at pass-through 0.5, 0.75 and 1.0, the sensitivities, and merges the cached overnight items from `results/overnight/` into `results/credit.json`. It also writes `results/tables/`, `results/figures/` and `results/maaden_credit_model.xlsx`. Seed 42 is fixed, so a rerun gives the same numbers.
+
+To recompute the heavy overnight items (Q2 to Q13, including two 1,000,000-path runs and the Q12 policy search at four pass-through cases) as well:
+
+```
+.venv/Scripts/python scripts/run_all.py --full
+```
+
+This takes much longer than the plain run. To write everything somewhere other than `results/`, add `--out-dir PATH`.
+
+## 4. Rebuild the documents and the deck
+
+```
+.venv/Scripts/python scripts/build_readme.py
+.venv/Scripts/python scripts/build_draft_report.py
+.venv/Scripts/python scripts/build_final_docs.py
+.venv/Scripts/python scripts/build_interview_qa.py
+.venv/Scripts/python scripts/build_slides.py
+```
+
+These read `results/credit.json` and `inputs/assumptions.csv` and write `README.md`, the generated documents in `docs/` and `slides/presentation.pptx`. The submitted report, `docs/final_report.md`, is written by hand; its numbers come from `docs/final_report_generated.md`, which carries each number's `credit.json` key.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| `inputs/assumptions.csv` | Every input, with source, page and retrieval date |
+| `inputs/*.csv` | Committed data snapshots (Pink Sheet prices, CPI, SOFR, disruption events) |
+| `source/` | The Ma'aden filings the inputs were read from |
+| `src/` | Model code (no financial numbers are typed in the code) |
+| `scripts/` | Entry points (`run_all.py`) and document builders |
+| `results/credit.json` | Every published number |
+| `docs/decisions.md` | Each modeling choice with a plain-language reason |

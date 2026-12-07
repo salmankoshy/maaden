@@ -449,7 +449,7 @@ def video_script(c):
     dapcov = val("overnight.q6_backtest.rolling.dap.full.gbm.coverage")
     al = val("passthrough_regression.segments.aluminum.price_x_volume.slope")
     fil_b = val("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap")
-    fil_f = val('passthrough.sensitivity.filing_note_46_1_3.block.frontier.high["0.05"].s_star_ucb')
+    fil_f = val('overnight.q12_optimize__filing.frontier[0]["gbm_0.05"]')
     a = Assumptions()
     seg = {s: a.num(f"{s}_ebitda", "FY25") for s in ("al", "phosphate", "bmnm")}
     phos_share = seg["phosphate"] / sum(seg.values())
@@ -493,7 +493,7 @@ f"At the end of 2025 Ma'aden's net debt was {lev:.2f} times those earnings.",
             f"For aluminium the estimate is about {al:.2f}, but the range runs from below zero to well above one.",
             "Phosphate is worse, because the Hormuz closure cut volumes while prices rose. The data cannot tell the cases apart.",
             "Gold looks closer to one, which makes sense. Mining costs do not rise because the gold price does.",
-            f"The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it covers only about {fil_b:.2f} of segment revenue, which looks like provisionally priced sales only. So I show it as a separate case, and read it as a floor on phosphate risk. In that case the frontier at 5 percent is about {fil_f / 1e3:.0f} billion riyals, close to my low end.",
+            f"The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it covers only about {fil_b:.2f} of segment revenue, which looks like provisionally priced sales only. So I show it as a separate case, and read it as a floor on phosphate risk. In that case the frontier at 5 percent is about {fil_f / 1e3:.1f} billion riyals, close to my low end.",
             "That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power, and the basis of that sensitivity table.",
         ],
         "Policies": [

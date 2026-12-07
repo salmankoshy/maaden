@@ -62,5 +62,5 @@
 
 - Claim: Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.
 - Figure: `results/figures/credit_frontier_by_passthrough.png`
-- Support: Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; guidance 15.5bn.
-- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`
+- Support: Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; Note 46.1.3 case 11.2bn; guidance 15.5bn. At FY25 actual capex (6.9bn) breach is 0.7% / 10.6% / 22.6%.
+- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`, `overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]`, `passthrough.named_capex.by_beta["0.50"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["0.75"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.any_year_high`

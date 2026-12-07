@@ -70,7 +70,7 @@ Phosphate is worse, because the Hormuz closure cut volumes while prices rose. Th
 
 Gold looks closer to one, which makes sense. Mining costs do not rise because the gold price does.
 
-The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it covers only about 0.17 of segment revenue, which looks like provisionally priced sales only. So I show it as a separate case, and read it as a floor on phosphate risk. In that case the frontier at 5 percent is about 10 billion riyals, close to my low end.
+The annual report has one more clue. Its price sensitivity table puts aluminium and gold close to one, but for phosphate it covers only about 0.17 of segment revenue, which looks like provisionally priced sales only. So I show it as a separate case, and read it as a floor on phosphate risk. In that case the frontier at 5 percent is about 9.9 billion riyals, close to my low end.
 
 That is a finding, not a failure. It tells a lender exactly what to ask the company for. The split of cost of sales into sulphur, ammonia, alumina and power, and the basis of that sensitivity table.
 
@@ -166,7 +166,7 @@ Total 10:00.
 | `overnight.q6_backtest.rolling.dap.full.gbm.coverage` | 0.7702 |
 | `passthrough_regression.segments.aluminum.price_x_volume.slope` | 0.6506 |
 | `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.dap` | 0.1661 |
-| `passthrough.sensitivity.filing_note_46_1_3.block.frontier.high["0.05"].s_star_ucb` | 9,500 |
+| `overnight.q12_optimize__filing.frontier[0]["gbm_0.05"]` | 9,904 |
 | `passthrough_regression.segments.gold.price_x_volume.slope` | 0.8332 |
 | `base.ebitda` | 16,159 |
 | `overnight.q9_deferral.rows[298].ebitda_forgone_per_year.mean` | 163 |

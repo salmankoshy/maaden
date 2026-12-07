@@ -327,7 +327,9 @@ def slide_support(c):
         (f"Outages 0.5/yr, 12-month mean, 50% haircut, 16bn: {tri(lambda b: k.q10(b) + '.diff', 'pts')}.", cite(lambda b: k.q10(b) + ".diff")),
         (f"Zero capex GBM vs OU at pass-through 1.0: {fmt(n.v(k.q5('1.00', 0.0) + '.p_gbm.p'), 'pct')} vs {fmt(n.v(k.q5('1.00', 0.0) + '.p_ou_hat.p'), 'pct')}; DAP band coverage {fmt(n.v('overnight.q6_backtest.rolling.dap.full.gbm.coverage'), 'pct1')} vs 90% target.",
          f"`{k.q5('1.00', 0.0)}`, `overnight.q6_backtest.rolling.dap.full.gbm`"),
-        (f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; guidance {g / 1e3:.1f}bn.", cite(lambda b: k.q12(b) + '["gbm_0.1"]')),
+        (f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; Note 46.1.3 case {fmt(n.v('overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]'), 'bn')}; guidance {g / 1e3:.1f}bn. "
+         f"At FY25 actual capex ({fmt(n.v('passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.capex'), 'bn')}) breach is {tri(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high.p', 'pct1')}.",
+         cite(lambda b: k.q12(b) + '["gbm_0.1"]') + ", `overnight.q12_optimize__filing.frontier[0][\"gbm_0.1\"]`, " + cite(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high')),
     ]
     return rows
 
