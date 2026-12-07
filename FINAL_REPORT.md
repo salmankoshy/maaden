@@ -116,3 +116,100 @@ The clone was then fast-forwarded to 57c97ea and `run_all.py` and `pytest` were 
 - **Q6 2020-22 share:** reported as a count, without a CI.
 - **Filing-calibrated case:** Tier 2 only; the overnight items were not rerun at it.
 - No item failed three times.
+
+## Dec 7 run
+
+Work done by the agent on 2026-12-07 from the Dec 7 instructions. Nothing was pushed, merged, tagged or deleted, and `docs/ai_transcripts/` was not touched. Numbers come from `results/credit.json`, with key paths in backticks.
+
+### Commits
+
+| Commit | What |
+|---|---|
+| ab63b66 | Pre-existing uncommitted work: overnight outputs regenerated at 0d52545 (F8 intervals on Q2, Q3, Q5, Q6, Q9, Q10, Q11), and the Dec 1 tables in `build_final_docs.py` |
+| 7d050e7 | Pre-existing uncommitted work: `docs/draft_report_submit.md` and `.html` (the submitted draft), `AGENTS.md` (the operating rules for non-Claude agents) |
+| 727ad23 | Item 8: pytest and `run_all.py --full`, the Q12 pass at the Note 46.1.3 betas, rebuilt figures, xlsx, docs and deck; README corrections; decision 64; item 9 settled |
+| 66691a2 | Phase 2: `docs/final_report.md`, `.html`, `.pdf` |
+| 9959ccb | Phase 3: `HOW_TO_RUN.md`, video script and deck updates |
+| (this commit) | `HOW_TO_RUN.md` test record, this section |
+
+### Done
+
+- Phase 0. Items 1 to 7 were already committed on Dec 1 (c78304c to 0d52545), so I skipped them: input verification (`docs/input_verification.md`), the Note 46.1.3 basis (decision 58), the Phosphate 3 ramp (59), named capex cases (60), audit F7 and F8 (61), the H1-26 re-anchor (62) and the 100,000-path filing case (63). The Q12 pass at the filing betas was coded in item 7 but had not been run; item 8 ran it.
+- Item 8. 212 tests passed. `run_all.py --full` took 17.6 minutes. Every point estimate that existed before reproduces exactly. The only changed values are interval keys (F7: the Q2 covenant-level and CFaR intervals now use the pair bootstrap at 0.5 and 0.75 as well) and the three Q13 collar CRN rows, whose "without" SE now uses two independent iid streams. New keys: `overnight.q12_optimize__filing`, `*_ci` intervals on the 0.5 and 0.75 overnight items, `variance_reduction_factor_ci` on every Q13 row, and `gbm_<limit>_range` on every Q12 frontier row. The xlsx rebuilt byte-identical.
+- Item 9. The two 1M-path zero-capex runs at pass-through 1.0 (constant rate) are 5.04% (4.99% to 5.08%), seed 4042, and 5.06% (5.02% to 5.10%), seed 4043 (`overnight.q12_optimize.zero_capex_no_policy_large_sample[0].constant_rate` and `[1]`). The newer notes are right. The older "5.06% and 5.05%" figures are not in `credit.json`. With Vasicek rates the same runs give 5.01% and 5.03% (`[0].vasicek`, `[1].vasicek`).
+- Phase 2. `docs/final_report.md` has the 12 sections and appendices A to C, with the approved points in sections 2, 9a, 9b, 10, 11 and appendix C. The draft had no in-class presentation row in its body; the schedule table that contained "Dec 2 in-class presentation" was dropped with the rest of section 7. The PDF is 13 pages, rendered from the Markdown through HTML with headless Edge.
+- `scripts/build_final_docs.py` used to overwrite `docs/final_report.md`. It now writes `docs/final_report_generated.md`, the key-cited source for the hand-written report (decision 64).
+- Phase 3. README now states 70.4% floating with the 82.6% history, model +100bp SAR 228.85m against the company's SAR 333.83m, and an AI credit line. `HOW_TO_RUN.md` was tested on a fresh clone. The video script is 1,326 spoken words with no colons, semicolons or parentheses in spoken lines, and the deck's last slide adds FY25-actual capex and the filing-case frontier.
+
+### Failed or not done
+
+- No item failed three times.
+- The fresh-clone test cloned the local repository, because `final` is not on GitHub. The `git clone ... && git switch final` instructions work only after you push `final`.
+- The `markdown` and `pymupdf` packages used to build and check the PDF were installed in a scratch folder, not in `requirements.txt`. Rebuilding the PDF needs those or pandoc.
+- I did not rewrite the generated documents (`credit_memo.md`, `draft_report.md`, `final_report_generated.md`) into your voice; they are still marked DRAFT.
+
+### Headline numbers, old and new
+
+"Old" is the submitted draft (`docs/draft_report_submit.md`, Nov 30). Base-case values did not change; the new rows are new cases or intervals.
+
+| Quantity | Old | New | Key |
+|---|---|---|---|
+| Zero-capex breach, pass-through 1.0 | 5.22% (4.80 to 5.64%) | unchanged | `passthrough.by_beta["1.00"].zero_capex.high` |
+| Guidance breach, 0.5 / 0.75 / 1.0 | 46.45% / 52.70% / 56.57% | unchanged | `passthrough.by_beta[b].headline[2].any_year` |
+| Q12 5% frontier, 0.5 / 0.75 / 1.0 | 9.2bn / 4.9bn / none | unchanged, now with ranges 9.2 to 9.3 / 4.9 to 5.1 / none (LCB 0.1) | `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.05_range"]` and siblings |
+| Q12 10% frontier, 0.5 / 0.75 / 1.0 | 10.4bn / 6.7bn / 2.7bn | unchanged, ranges 10.4 to 10.5 / 6.7 to 6.9 / 2.7 to 2.8 | `...frontier[0]["gbm_0.1_range"]` |
+| Filing case 5% frontier | 9.5bn (Tier 2 grid, 10,000 paths) | 9.9bn (Q12, 100,000 paths; 9.9 to 10.0) | `overnight.q12_optimize__filing.frontier[0]["gbm_0.05"]` |
+| Filing case 10% frontier | 10.5 to 11.0bn (grid) | 11.2bn (Q12) | `overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]` |
+| Filing case, 75% collar and 50% deferral, 5% | not run | 12.1bn | `overnight.q12_optimize__filing.frontier[16]["gbm_0.05"]` |
+| 1M-path zero-capex runs | 5.04% and 5.06% | 5.04% (4.99 to 5.08) and 5.06% (5.02 to 5.10) | `overnight.q12_optimize.zero_capex_no_policy_large_sample` |
+| Antithetic VRF at guidance / zero capex | 3.7 / 1.06 | 3.7 (3.6 to 3.8) / 1.06 (1.04 to 1.07) | `overnight.q13_variance_reduction.rows[2]`, `rows[0]` |
+| CRN VRF, 500m capex step | 26.5 | 26.5 (26.1 to 26.9) | `overnight.q13_variance_reduction.rows[7]` |
+| CRN VRF, collar rows (F7) | 17.64 / 40.69 / 53.35 | 17.39 / 40.66 / 53.39 | `overnight.q13_variance_reduction.rows[4]`, `[6]`, `[8]` |
+| Breach at FY25 actual capex, 0.5 / 0.75 / 1.0 | not in draft | 0.71% / 10.56% / 22.60% | `passthrough.named_capex.by_beta[b].ramp_off.fy25_actual.any_year_high` |
+| Ramp on minus off at guidance, 0.5 / 0.75 / 1.0 | not in draft | -11.48 / -6.85 / -4.21 pts | `passthrough.p3_ramp.paired_on_minus_off[b].guidance` |
+| H1-26 anchor leverage | 1.38x (text only) | 1.38x | `passthrough.sensitivity.h1_26_reanchor.leverage_at_anchor` |
+
+### Every ASSUMPTION row in `inputs/assumptions.csv`
+
+Rows whose `source` is ASSUMPTION, PLACEHOLDER or "Analyst assumption". The four PLACEHOLDER rows are not read by `src/` or `scripts/` and feed no published number.
+
+| Key | Value | Unit | Label in `source` | Note |
+|---|---|---|---|---|
+| `breach_threshold_low` | 2.5 | x | Analyst assumption | Phase 2 review: inside company 2-3x target range |
+| `breach_threshold_high` | 3.0 | x | Analyst assumption | = top of company target range |
+| `covenant_test_freq_months` | 3 | months | Analyst assumption | Default; covenant terms not disclosed |
+| `sim_n_paths` | 10000 | paths | Analyst assumption | Even number; antithetic pairs |
+| `sim_seed` | 42 |  | Analyst assumption | Rule 4 |
+| `sim_n_months` | 12 | months | Analyst assumption | v0.1 horizon |
+| `months_per_year` | 12 | months | Analyst assumption | Unit constant (dt = 1/months_per_year) |
+| `price_fit_start` | 2010-01-01 | date | Analyst assumption | GBM fit window start; end = price_anchor_date |
+| `drift_mode` | zero |  | Analyst assumption | zero / historical |
+| `ci_level` | 0.95 |  | Analyst assumption | Normal-approx CI on pair means |
+| `percentiles` | 5,25,50,75,95 |  | Analyst assumption | Percentiles of month-12 leverage |
+| `zero_hit_bound_k` | 3 |  | Analyst assumption | Rule of three: p < k/n when no breaches |
+| `calib_quarters` | Q1-26,Q2-26 |  | Analyst assumption | Basis b and unit cost c anchored on H1-26 |
+| `ltm_hist_quarters` | Q3-25,Q4-25,Q1-26,Q2-26 |  | Analyst assumption | Reported quarters feeding the LTM and non-Al LTM |
+| `backtest_periods` | Q4-25,Q3-25,FY25,FY24 |  | Analyst assumption | Periods with production volumes for the margin back-test |
+| `nd_anchor_period` | 31-Dec-25 |  | Analyst assumption | Balance sheet date for net debt |
+| `capex_ladder_base_annual` | 15500 | SAR m | PLACEHOLDER | 2026 guidance held flat. NOT the $110B plan (~SAR 41bn/yr). Machinery test only |
+| `pi_expected_inflation` | 0.025 | ratio | PLACEHOLDER | Replace with sourced forecast |
+| `cash_floor_c_min` | 5000 | SAR m | PLACEHOLDER |  |
+| `repay_share_phi` | 0.5 | ratio | PLACEHOLDER |  |
+| `p3_capacity_kmt` | 1500 | kmt | ASSUMPTION | ASSUMPTION. Phosphate 3 Phase 1 added phosphate fertilizer capacity per year. No document in source/ states a capacity (IR p.11, 16, 17, 27, 34 and the ... |
+| `p3_ramp_share` | 0,0.25,0.5,0.75,0.9 | share of capacity by model year 2026-2030 | ASSUMPTION | ASSUMPTION. Output as a share of p3_capacity_kmt in each model year 2026-2030. Zero before p3_first_production_year (sourced 2027); slow linear ramp that ... |
+
+Rows labelled ANALYST (119; simulation settings, grids and model switches, each with a note in the csv): `credit_ebitda_multiplier`, `credit_threshold`, `credit_rate_shock_bp`, `credit_first_year`, `credit_last_year`, `credit_capex_search_low`, `credit_capex_search_high`, `credit_capex_search_tol`, `credit_chart_capex_low`, `credit_chart_capex_high`, `credit_chart_capex_step`, `credit_mc_capex_low`, `credit_mc_capex_high`, `credit_mc_capex_step`, `credit_mc_curve_x_low`, `credit_mc_curve_x_high`, `credit_mc_curve_x_step`, `credit_mc_ci_z`, `credit_oa_pilot_n`, `credit_oa_abs_error`, `credit_oa_rel_error`, `credit_oa_compare_capex`, `credit_oa_second_seed`, `credit_oa_replication_n`, `credit_reg_cap_x`, `credit_mc_ebitda_percentiles`, `on_capex_low`, `on_capex_high`, `on_capex_step`, `on_tail_q`, `on_tail_n_boot`, `on_tail_cap_x`, `on_tail_tol`, `on_corp_quarters`, `on_quarters_per_year`, `on_is_pilot_n`, `on_is_n`, `on_is_capex_high`, `on_is_x_alt`, `on_ou_n_boot`, `on_ci_tail`, `on_bt_start`, `on_bt_window_months`, `on_bt_horizon`, `on_bt_n_sims`, `on_bt_low`, `on_bt_high`, `on_bt_stress_fit_end`, `on_bt_stress_end`, `on_bt_recent_start`, `on_collar_floor`, `on_collar_tenor_years`, `on_collar_ratios`, `on_asian_months`, `on_asian_price_n`, `on_asian_strike_n`, `on_policy_capex_step`, `on_defer_triggers`, `on_defer_fractions`, `on_defer_roics`, `on_defer_lag_years`, `on_dis_lambdas`, `on_dis_means`, `on_dis_haircuts`, `on_dis_laws`, `on_dis_max_events`, `on_vas_start_date`, `on_vas_end_date`, `on_vas_start_month`, `on_vas_percent_units`, `on_vas_swap_shares`, `on_vas_swap_tenor`, `on_opt_n_paths`, `on_opt_hedges`, `on_opt_triggers`, `on_opt_fractions`, `on_opt_swaps`, `on_opt_roic`, `on_opt_limit`, `on_opt_limits_sensitivity`, `on_opt_alpha`, `on_opt_delta_pts`, `on_opt_points_per_unit`, `on_opt_subset_n0`, `on_opt_subset_step`, `on_opt_subset_max`, `on_opt_kn_n0_cost`, `on_opt_kn_n0_breach`, `on_opt_tol`, `on_opt_edge_n_paths`, `on_opt_edge_runs`, `on_vr_n_paths`, `on_vr_capex`, `debt_ccy_currency`, `debt_ccy_fixed`, `credit_passthrough_grid`, `credit_passthrough_report`, `credit_passthrough_legacy`, `passthrough_calib_quarters`, `on_curve_capex_points`, `on_tail_figure_capex`, `on_vr_collar_ratio`, `on_is_ce_rho`, `on_is_ce_max_iter`, `commodity_sens_segment_sales`, `p3_margin_basis`, `named_capex_cases`.
+
+### Only you can do these
+
+- [ ] Read `docs/final_report.md` and the PDF, and rewrite any sentence that does not sound like you. Sections 9 and 10 use the points you approved, in my wording.
+- [ ] Decide whether `docs/final_report.html` and `.pdf` stay committed or are built at submission time.
+- [ ] Push `final` (or merge it to `main`) so the clone instructions in `HOW_TO_RUN.md` and the report work, then tag when you choose.
+- [ ] Strip Claude trailers from `main..final` with your rebase.
+- [ ] Export every Claude Code and claude.ai transcript, including this session, to `docs/ai_transcripts/`.
+- [ ] Confirm the Moody's rating from Moody's or a later action.
+- [ ] Open `results/maaden_credit_model.xlsx` once in Excel so formulas calculate.
+- [ ] Record the 10-minute video from `slides/presentation.pptx` and `docs/video_script.md`.
+- [ ] Decide the open model questions: the liquidity cap after the December 2027 RCF maturity, the severance fee basis, and whether the Phosphate 3 ramp or the H1-26 anchor should become the base.
+- [ ] Replace or remove the four PLACEHOLDER rows, and source the Phosphate 3 capacity and ramp.
+- [ ] Submit the final report by December 16.

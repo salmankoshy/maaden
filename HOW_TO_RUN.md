@@ -61,3 +61,7 @@ These read `results/credit.json` and `inputs/assumptions.csv` and write `README.
 | `scripts/` | Entry points (`run_all.py`) and document builders |
 | `results/credit.json` | Every published number |
 | `docs/decisions.md` | Each modeling choice with a plain-language reason |
+
+## Tested
+
+On 2026-12-07 I followed these steps on a fresh clone of `final` at commit 9959ccb in a temporary folder, with a new Python 3.13.2 venv: 212 tests passed, and `run_all.py` plus the five document builders reproduced every committed file byte for byte, except the `git_hash` field in `results/credit.json` and `results/results.json` and the matching line in `README.md`. The clone came from the local repository because `final` is not pushed yet, so the `git clone` URL works only after the branch is on GitHub.
