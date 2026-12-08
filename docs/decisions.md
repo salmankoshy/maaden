@@ -460,3 +460,19 @@ Every Q4 row now carries `is_reliable`. An IS estimate is reliable only if its e
 
 `on_dis_lambda_history` = 0.0667 a year: three distinct Gulf or Red Sea shipping events in `inputs/disruption_events.csv` (Tanker War 1981, Red Sea 2023, Hormuz 2026) over the 45 years 1981 to 2026. The Ma'aden Hormuz row is the same event, so it is not counted twice. Q10 adds `history_rows` at this rate for every mean duration and haircut. The grid rows, up to 0.5 a year, are relabelled as stress scenarios in the report and on the slide. Three events cannot pin the rate down, so this is the base outage case, not a calibration.
 
+
+## 70. Joint confidence and the beta = 1.0 "none" (review fixes B8, B14)
+
+Many intervals are read together in the report (Lecture 13 slide 28, Lecture 14 slide 10). Three families, three answers:
+
+- **Frontier search over the capex grid: no correction needed.** Higher constant capex never lowers leverage on any path (`test_breach_is_pathwise_monotone_in_capex`), so estimated breach is monotone in capex, and so is its upper bound wherever breach is below 50% and above zero hits (`test_upper_bound_is_monotone_below_half`). A frontier that is too high therefore needs the one interval at the first truly infeasible capex to fall below the limit. That has probability at most 2.5% (the upper tail of a 95% two-sided interval), however many grid points are searched. The grid is a search, not many separate tests.
+- **Policy table (section 6.4), 15 paired differences: Bonferroni.** Each difference is already paired on common random numbers, which makes each interval tight. Pairing does not make 15 intervals hold together, so `joint_ci.policy_table` widens each to z = 2.94 (alpha / 30). Every conclusion survives except the collar at beta = 0.75, whose interval now includes zero. The collar at 0.5 already included zero.
+- **Named-capex levels (section 6.2), 12 intervals: Bonferroni.** z = 2.87; the widest joint half-width is about 1 point, which changes no comparison in the report.
+
+Beta = 1.0 "none": the two independent 1M-path runs pool to 5.047% (5.018 to 5.077%) with constant rates and 5.017% (4.987 to 5.046%) with Vasicek rates (`joint_confidence.zero_capex_beta_1_pooled_1m`). The constant-rate result is statistically above 5% by under 0.05 points, which is not a practical difference. "None" is a knife-edge, not a finding that zero capex is unsafe. It also rests on unfloored segment EBITDA (decision 71).
+
+## 71. Floor, fit-window and threshold sensitivities (review fixes B14, B11, B20)
+
+- `segment_ebitda_floor`: each segment's EBITDA floored at `sens_seg_ebitda_floor` (0), a curtailment proxy: a loss-making segment would cut output rather than lose money for years. Not the base, because Ma'aden's curtailment costs and take-or-pay terms are not disclosed.
+- `fit_window`: sigma and correlation fitted from `sens_fit_start_alt` (2000) instead of 2010, same draws.
+- `threshold_sweep`: breach at zero and guidance capex and the 5% grid frontier at 1.5x to 4.0x, base EBITDA paths. The 2.5x row is the "second threshold" of section 7.

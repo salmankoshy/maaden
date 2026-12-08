@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_analysis, credit_mc, credit_passthrough, credit_xlsx, passthrough, plots  # noqa: E402
+from src import credit, credit_analysis, credit_mc, credit_passthrough, credit_xlsx, joint_ci, passthrough, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import clean, git_hash, load_items, out_root, set_out_dir_from_argv, zero_hit_bounds  # noqa: E402
 
@@ -33,7 +33,7 @@ def build():
     inp = credit.load_inputs()
     a = Assumptions()
     table = credit.breakeven_table(inp)
-    return {
+    out = {
         "git_hash": git_hash(),
         "base": {"balance_sheet": credit.BS, "ebitda_period": credit.FY, "ebitda": inp["ebitda"],
                  "r": inp["r"], "r_shock_floating": credit.shocked_rate(inp, "floating"),
@@ -63,6 +63,8 @@ def build():
         "rate_sensitivity_vs_filing": credit.rate_sensitivity_vs_filing(inp, a),
         "overnight": zero_hit_bounds(load_items(), a.num("zero_hit_bound_k")),
     }
+    out["joint_confidence"] = joint_ci.results(out, a)
+    return out
 
 
 def flat_mc(row):

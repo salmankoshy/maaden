@@ -22,7 +22,7 @@ Capex is a constant annual amount over 2026-2030 in every item; results are repo
 | Q9 | Capex deferral policy grid | `src/policy_sim.py` | built |
 | Q10 | Compound Poisson export outages; grid informed by cited events | `src/disruption.py, inputs/disruption_events.csv` | built |
 | Q11 | Vasicek (SOFR proxy) and pay-fixed swap | `src/rates.py` | built |
-| Q12 | KN + subset selection; frontier at 5%: no policy infeasible (zero-capex p 5.04%), 75% collar SAR 473m | `src/optimize.py` | built |
+| Q12 | KN + subset selection; frontier at 5%: no policy infeasible (a knife-edge: zero-capex p 5.05% (5.02 to 5.08%) pooled over 2M paths; 0.5bn with segment EBITDA floored at zero), 75% collar SAR 473m | `src/optimize.py` | built |
 | Q13 | Variance-reduction summary at equal n | `src/vr_summary.py` | built |
 | Q14 | Excel Policies and Frontier value sheets | `src/credit_xlsx.py` | built |
 | Q15 | Draft report, slides outline, interview Q&A, decisions | `scripts/build_*.py, docs/` | draft |
@@ -145,7 +145,7 @@ A 12-month aluminium price module, built first as a prototype. It has no cash-fl
 - Net debt anchor is 31-Dec-25; the H1-26 interim is in `source/` but not ingested. The reported-basis leverage divides Dec-25 net debt by LTM-to-Jun-26 EBITDA, a period mismatch.
 - The unit-cost model does not back-test well outside H1-26 (below).
 
-### Results (seed 42, git b829860)
+### Results (seed 42, git d7b62c8)
 
 Current leverage: fixed 1.305x, scaled 1.277x, reported-basis (LTM to Q2-26) 1.317x.
 

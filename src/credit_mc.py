@@ -114,7 +114,7 @@ def capex_return(capex, a=None, n_years=None):
     return a.num("capex_return_roic") * capex * np.maximum(0, np.arange(n) - lag + 1).astype(float)
 
 
-def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=None, calib=None):
+def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=None, calib=None, fit_start=None):
     """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor.
     beta: pass-through, the share of a revenue move that reaches segment EBITDA. Scalar or one per segment.
     1.0 = costs fixed (the stress end). Default: credit_passthrough_legacy.
@@ -123,12 +123,13 @@ def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=Non
     ramp: True switches on the Phosphate 3 volume ramp (p3_* rows). Off reproduces every earlier number exactly.
     anchor: None (31-Dec-25 / FY25 base) or 'h1_26' (LTM to Q2-26 start, first step a half year; decisions 62).
     calib: None (monthly sigma and correlation, the base), 'annual' (both from 12-month changes), 'annual_corr' or
-    'annual_vol' (one of the two; decisions 65)."""
+    'annual_vol' (one of the two; decisions 65).
+    fit_start: None (price_fit_start) or another fit-window start date for the fit-window sensitivity (decisions 71)."""
     a = a or Assumptions()
     if beta is None:
         beta = a.num("credit_passthrough_legacy")
     px = load_prices() if price_df is None else price_df
-    window = px.loc[a.str("price_fit_start"):a.str("price_anchor_date"), COMMODITIES]
+    window = px.loc[fit_start or a.str("price_fit_start"):a.str("price_anchor_date"), COMMODITIES]
     dt = 1 / a.num("months_per_year")
     sigma = np.array([prices.fit_gbm(window[c].values, dt)[1] for c in COMMODITIES])
     corr = np.corrcoef(np.diff(np.log(window.values), axis=0), rowvar=False)
@@ -195,13 +196,15 @@ def simulate_prices(Z, model, sigma=None):
                      for i in range(len(COMMODITIES))], axis=2)
 
 
-def group_ebitda(P, model):
+def group_ebitda(P, model, seg_floor=None):
     """Segment EBITDA = FY25 + beta x revenue slope x (P - P0); group = sum - corporate gap. Not floored.
     beta = 1 is costs fixed: the whole revenue move reaches EBITDA. With the Phosphate 3 ramp on, each segment's
     EBITDA is scaled by its volume multiplier for the year (vol_scale; only phosphate differs from 1)."""
     seg = model["seg_ebitda"] + model["sens"] * (P - model["p0"])
     if model.get("vol_scale") is not None:
         seg = seg * model["vol_scale"]
+    if seg_floor is not None:  # floor sensitivity only (decisions 71): a segment stops losing money, a curtailment proxy
+        seg = np.maximum(seg, seg_floor)
     return seg.sum(axis=2) - model["corporate"]
 
 

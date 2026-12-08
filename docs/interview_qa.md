@@ -214,7 +214,7 @@ No. With Vasicek fitted to SOFR as a SAIBOR proxy, the 5-year swap rate is 4.28%
 
 ## 31. So how much capex can Ma'aden carry?
 
-Under this model, very little at a strict limit. At zero capex the no-policy breach probability is 5.04% [4.99, 5.08] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is infeasible; a 75% collar makes it SAR 473m. At 10% the no-policy frontier is SAR 2,664m. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is 0.0%. That is a model-risk caveat, not a verdict on the company.
+Under this model, very little at a strict limit. At zero capex the no-policy breach probability is 5.04% [4.99, 5.08] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is infeasible; a 75% collar makes it SAR 473m. That infeasibility is a knife-edge, not a verdict: pooled over both runs the breach is 5.05% [5.02, 5.08], 0.05 points over the limit, and flooring each segment's EBITDA at zero gives a 5% frontier of SAR 500m. At 10% the no-policy frontier is SAR 2,664m. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is 0.0%. That is a model-risk caveat, not a verdict on the company.
 
 - Formula: s* = max capex with UCB95 <= limit; KN selection
 - Source: overnight.q12_optimize

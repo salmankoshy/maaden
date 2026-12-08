@@ -158,9 +158,27 @@ class Keys:
             return f"infeasible at the UCB [`{f}.s_star_ucb`]; LCB-based {n(f'{f}.s_star_lcb', 'bn')}"
         return f"{n(f'{f}.s_star_ucb', 'bn')} to {n(f'{f}.s_star_lcb', 'bn')}"
 
+    POOL = "joint_confidence.zero_capex_beta_1_pooled_1m.constant_rate"
+    FLOOR = 'passthrough.sensitivity.segment_ebitda_floor.by_beta["1.00"].frontier.high["0.05"]'
+
+    def none_note(self, cited=True):
+        """B14 qualifier for the pass-through 1.0 'infeasible' 5% frontier (decisions 70, 71)."""
+        n = self.n
+        pool, gap = n.v(self.POOL), n.v(self.POOL.replace("constant_rate", "constant_rate.gap_to_limit_pts"))
+        fl = n.v(f"{self.FLOOR}.s_star_ucb")
+        if cited:
+            return (f"At pass-through 1.00 \"infeasible\" is a knife-edge, not a finding that zero capex is unsafe: zero-capex breach pooled over two "
+                    f"1M-path runs is {n.cic(self.POOL)}, {gap:.2f} points above the 5% limit, and with segment EBITDA floored at zero "
+                    f"the 5% grid frontier is {n(f'{self.FLOOR}.s_star_ucb', 'bn')}.")
+        return (f"At 1.00, infeasible is a knife-edge: zero-capex breach is {fmt(pool['p'], 'pct')} ({fmt(pool['lo'], 'pct')} to "
+                f"{fmt(pool['hi'], 'pct')}) on 2M paths, {gap:.2f} points over 5%; floored segment EBITDA gives {fmt(fl, 'bn')}.")
+
     def checks(self):
         """Qualitative claims made in the documents, checked here."""
         n, g = self.n, self.g
+        pool = n.v(self.POOL)
+        claim(pool["lo"] > 0.05 and pool["gap_to_limit_pts"] < 0.1, "pooled 1M zero-capex breach above 5% by under 0.1 point")
+        claim(n.v(f"{self.FLOOR}.s_star_ucb") is not None, "floored EBITDA gives a feasible 5% frontier at 1.0")
         z = {b: n.v(f"{bb(b)}.zero_capex.high.p") for b in BETAS}
         claim(z["0.50"] <= z["0.75"] <= z["1.00"], "zero-capex breach rises with pass-through")
         claim(n.v(f"{bb('1.00')}.zero_capex.high.lo") > 0.05 * 0.9, "zero-capex breach near or above 5% at pass-through 1.0")
@@ -329,17 +347,17 @@ def slide_support(c):
          + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.aluminum"), "num") + ", gold "
          + fmt(n.v("passthrough.sensitivity.filing_note_46_1_3.beta_by_segment.gold"), "num") + " (phosphate figure covers only part of segment revenue; decision 58).",
          "`passthrough_regression.segments`, `passthrough.sensitivity.filing_note_46_1_3.beta_by_segment`"),
-        (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}.",
-         cite(lambda b: k.q12(b) + '["gbm_0.05"]')),
+        (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}. {k.none_note(False)}",
+         cite(lambda b: k.q12(b) + '["gbm_0.05"]') + f", `{k.POOL}`, `{k.FLOOR}`"),
         (f"Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: {tri(lambda b: k.q9(b) + '.diff', 'pts')}.", cite(lambda b: k.q9(b) + ".diff")),
         (f"16bn, 12-month mean, 50% haircut, 0.50 / 0.75 / 1.00. History rate {n.v('overnight.q10_disruption.lambda_history'):.3f} a year: {tri(lambda b: k.q10h(b) + '.diff', 'pts')}. Stress, 0.5 a year: {tri(lambda b: k.q10(b) + '.diff', 'pts')}.",
          cite(lambda b: k.q10h(b) + ".diff") + ", " + cite(lambda b: k.q10(b) + ".diff")),
         (f"5% frontier at pass-through 0.75: monthly calibration {fmt(n.v(k.q12('0.75') + '[\"gbm_0.05\"]'), 'bn')}, annual-scale {fmt(n.v(k.q12a('0.75') + '[\"gbm_0.05\"]'), 'bn')}, mean-reverting {fmt(n.v(k.q12('0.75') + '[\"ou_0.05\"]'), 'bn')}. DAP band coverage {fmt(n.v('overnight.q6_backtest.rolling.dap.full.gbm.coverage'), 'pct1')} vs 90% target.",
          f"`{k.q12('0.75')}`, `{k.q12a('0.75')}`, `overnight.q6_backtest.rolling.dap.full.gbm`"),
         (f"Frontier at 5%, monthly to annual-scale calibration, 0.50 / 0.75 / 1.00: {' / '.join(fmt(n.v(k.q12a(b) + '[\"gbm_0.05\"]'), 'bn') + ' to ' + fmt(n.v(k.q12(b) + '[\"gbm_0.05\"]'), 'bn') for b in BETAS)}. "
-         f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; Note 46.1.3 case {fmt(n.v('overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]'), 'bn')}; guidance {g / 1e3:.1f}bn. "
+         f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; Note 46.1.3 case {fmt(n.v('overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]'), 'bn')}; guidance {g / 1e3:.1f}bn. {k.none_note(False)} "
          f"At FY25 actual capex ({fmt(n.v('passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.capex'), 'bn')}) breach is {tri(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high.p', 'pct1')}.",
-         cite(lambda b: k.q12(b) + '["gbm_0.1"]') + ", `overnight.q12_optimize__filing.frontier[0][\"gbm_0.1\"]`, " + cite(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high')),
+         cite(lambda b: k.q12(b) + '["gbm_0.1"]') + f", `{k.POOL}`, `{k.FLOOR}`, `overnight.q12_optimize__filing.frontier[0][\"gbm_0.1\"]`, " + cite(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high')),
     ]
     return rows
 

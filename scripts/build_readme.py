@@ -137,7 +137,8 @@ def built_section(c):
     f0 = next(r for r in q12["frontier"] if r["hedge"] == 0 and r["trigger"] is None and r["swap"] == 0)
     fh = next(r for r in q12["frontier"] if r["hedge"] == 0.75 and r["trigger"] is None and r["swap"] == 0)
     feas = lambda v: "infeasible" if v is None else f"SAR {v:,.0f}m"
-    edge = q12["zero_capex_no_policy_large_sample"][0]["constant_rate"]
+    pool = c["joint_confidence"]["zero_capex_beta_1_pooled_1m"]["constant_rate"]
+    floor5 = c["passthrough"]["sensitivity"]["segment_ebitda_floor"]["by_beta"]["1.00"]["frontier"]["high"]["0.05"]["s_star_ucb"]
     q5 = o["q5_ou"]["rows"][0]
     pt = c["passthrough"]
     z = " / ".join(f"{100 * v['zero_capex']['high']['p']:.2f}%" for v in pt["by_beta"].values())
@@ -156,7 +157,7 @@ def built_section(c):
         ("Q9", "Capex deferral policy grid", "src/policy_sim.py", "built"),
         ("Q10", "Compound Poisson export outages; grid informed by cited events", "src/disruption.py, inputs/disruption_events.csv", "built"),
         ("Q11", "Vasicek (SOFR proxy) and pay-fixed swap", "src/rates.py", "built"),
-        ("Q12", f"KN + subset selection; frontier at 5%: no policy {feas(f0['gbm_0.05'])} (zero-capex p {100 * edge['p']:.2f}%), 75% collar {feas(fh['gbm_0.05'])}", "src/optimize.py", "built"),
+        ("Q12", f"KN + subset selection; frontier at 5%: no policy {feas(f0['gbm_0.05'])} (a knife-edge: zero-capex p {100 * pool['p']:.2f}% ({100 * pool['lo']:.2f} to {100 * pool['hi']:.2f}%) pooled over 2M paths; {floor5 / 1e3:.1f}bn with segment EBITDA floored at zero), 75% collar {feas(fh['gbm_0.05'])}", "src/optimize.py", "built"),
         ("Q13", "Variance-reduction summary at equal n", "src/vr_summary.py", "built"),
         ("Q14", "Excel Policies and Frontier value sheets", "src/credit_xlsx.py", "built"),
         ("Q15", "Draft report, slides outline, interview Q&A, decisions", "scripts/build_*.py, docs/", "draft"),

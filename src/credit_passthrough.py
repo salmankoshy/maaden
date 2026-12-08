@@ -203,6 +203,11 @@ def results(inp, breakevens, a=None):
     px = load_prices()
     p_2026 = np.array([float(px.loc[a.str("price_anchor_date"), c]) for c in credit_mc.COMMODITIES])
     inp_sev = credit.severance_fixed_inputs(inp, a)
+    floor_blocks, fit_blocks, sweep = {}, {}, {}
+    seg_floor = a.num("sens_seg_ebitda_floor")
+    fit_alt = a.str("sens_fit_start_alt")
+    sweep_x = [float(v) for v in a.list("sens_threshold_sweep")]
+    lim_main = a.num("on_opt_limit")
     for b in report:
         m = credit_mc.load_model(a, beta=b)
         E = paths(m)
@@ -221,6 +226,16 @@ def results(inp, breakevens, a=None):
             if cal == "annual":
                 calib_named[key(b)] = named_rows(Ec, inp, cases, mc["z"])
         roic_blocks[key(b)] = block(E, inp, m, limits, breakevens, roic_add)
+        floor_blocks[key(b)] = block(credit_mc.group_ebitda(credit_mc.simulate_prices(Z, m), m, seg_floor), inp, m, limits, breakevens)
+        mf = credit_mc.load_model(a, beta=b, fit_start=fit_alt)
+        fit_blocks[key(b)] = {"sigma": dict(zip(credit_mc.COMMODITIES, mf["sigma"].tolist())), **block(paths(mf), inp, mf, limits, breakevens)}
+        sweep[key(b)] = []
+        for x in sweep_x:
+            rows = breach_grid(E, inp, m["capex_grid"], x, m["z"])
+            w0 = credit.waterfall(E, 0.0, inp)["L"]
+            wg = credit.waterfall(E, inp["capex_guidance"], inp)["L"]
+            sweep[key(b)].append({"threshold": x, "zero_capex": ci((w0 > x).any(axis=1), m["z"]),
+                                  "guidance": ci((wg > x).any(axis=1), m["z"]), "frontier": frontier_from_grid(rows, lim_main)})
         roic_named[key(b)] = named_rows(E, inp, cases, m["z"], roic_add)
     # Per-segment pass-through implied by FY25 FS Note 46.1.3 (10% price move, costs held constant): filing / model slope.
     shock = a.num("commodity_sens_price_move")
@@ -269,6 +284,12 @@ def results(inp, breakevens, a=None):
                              "roic": a.num("capex_return_roic"), "lag_years": int(a.num("capex_return_lag_years")),
                              "added_ebitda_at_guidance": credit_mc.capex_return(inp["capex_guidance"], a, years_n).tolist(),
                              "by_beta": roic_blocks, "named_capex": roic_named},
+            "segment_ebitda_floor": {"note": "each segment's EBITDA floored at sens_seg_ebitda_floor, a curtailment proxy; same draws (decisions 71)",
+                                     "floor": seg_floor, "by_beta": floor_blocks},
+            "fit_window": {"note": "GBM sigma and correlation fitted from sens_fit_start_alt instead of price_fit_start; same draws (decisions 71)",
+                           "fit_start": fit_alt, "by_beta": fit_blocks},
+            "threshold_sweep": {"note": "breach and 5% grid frontier at each leverage threshold; base EBITDA paths (decisions 71)",
+                                "limit": lim_main, "by_beta": sweep},
             "filing_note_46_1_3": filing_case,
             "h1_26_reanchor": h1,
             "severance_fixed": {"note": "severance fee as fixed annual charge at FY25 level; tau on income without it",

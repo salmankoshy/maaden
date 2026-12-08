@@ -144,6 +144,8 @@ def overnight_items(c):
     o, g = c["overnight"], c["base"]["capex_guidance_2026"]
     q2 = {r["capex"]: r for r in o["q2_tail"]["rows"]}
     q3 = _row(o["q3_corporate"]["rows"], capex=g)
+    pool = c["joint_confidence"]["zero_capex_beta_1_pooled_1m"]["constant_rate"]
+    floor5 = c["passthrough"]["sensitivity"]["segment_ebitda_floor"]["by_beta"]["1.00"]["frontier"]["high"]["0.05"]["s_star_ucb"]
     q4 = o["q4_importance"]["rows_x3"][0]
     q4lo = o["q4_importance__beta0.50"]["rows_x3"][0]
     q5 = {r["capex"]: r for r in o["q5_ou"]["rows"]}
@@ -199,6 +201,7 @@ def overnight_items(c):
          "Vasicek closed-form par swap", "overnight.q11_rates"),
         ("So how much capex can Ma'aden carry?",
          f"Under this model, very little at a strict limit. At zero capex the no-policy breach probability is {100 * edge[0]['constant_rate']['p']:.2f}% [{100 * edge[0]['constant_rate']['lo']:.2f}, {100 * edge[0]['constant_rate']['hi']:.2f}] on 1M paths, so with a 5% limit and the upper-bound rule the frontier is {feas(f0['gbm_0.05'])}; a 75% collar makes it {feas(fh['gbm_0.05'])}. "
+         f"That infeasibility is a knife-edge, not a verdict: pooled over both runs the breach is {100 * pool['p']:.2f}% [{100 * pool['lo']:.2f}, {100 * pool['hi']:.2f}], {pool['gap_to_limit_pts']:.2f} points over the limit, and flooring each segment's EBITDA at zero gives a 5% frontier of {feas(floor5)}. "
          f"At 10% the no-policy frontier is {feas(f0['gbm_0.1'])}. The driver is DAP volatility through fixed costs: with DAP volatility zero the zero-capex breach is {100 * vol['dap_sigma_zero']['p']:.1f}%. That is a model-risk caveat, not a verdict on the company.",
          "s* = max capex with UCB95 <= limit; KN selection", "overnight.q12_optimize"),
     ]

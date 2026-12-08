@@ -272,3 +272,30 @@ The report also fixes §6.5: the OU figure the report relies on is the Kendall-c
 - `run_all.py --full`: exit 0, 24 min 19 s.
 - Report PDF rebuilt with `scripts/build_report_pdf.py` (headless Edge, MathJax); 18 pages, no 0x08 character, β renders.
 - Fresh clone of `final` at `f23f3d0` into a temp folder, new `py -3.13` venv, `pip install -r requirements.txt`: 224 tests passed (3 min 3 s), `run_all.py` and the five document builders exited 0, and the only differences from the committed files are the git-hash stamps in `README.md`, `results/credit.json` and `results/results.json`.
+
+## Review fixes, round 2
+
+Same rules as above. `docs/review.md` is now untracked and listed in `.gitignore`. It stays on disk as review notes and is not a deliverable; the finding IDs below refer to it.
+
+| ID | Status | What changed |
+|---|---|---|
+| B14 | Fixed | Every place the β = 1.0 "none" frontier appears now says it is a knife-edge. The two 1M runs pool to 5.05% (5.02 to 5.08%), 0.05 points over the limit (`joint_confidence.zero_capex_beta_1_pooled_1m`), and with segment EBITDA floored at zero the 5% grid frontier is 0.5bn (`passthrough.sensitivity.segment_ebitda_floor`). This covers the summary, §6.1, §6.3 and §7 of the report, the generated report, the credit memo, the video, slides 5 and 9, the interview Q&A and the README (decisions 70, 71). |
+| B8 | Fixed | New §6.6 and `src/joint_ci.py` (decision 70). The frontier search needs no correction because breach is pathwise monotone in capex, so a wrong frontier needs the single interval at the boundary to miss; two tests check this. The §6.4 policy table (15 paired differences) gets Bonferroni intervals at z = 2.94; only the collar at β = 0.75 changes verdict, and its interval now includes zero. The §6.2 named-capex levels (12) get z = 2.87, with a widest joint half-width of about 1 point. |
+| B5 | Fixed | §4 states that Lilliefors rejects normal DAP returns (p = 0.001, excess kurtosis 4.9), and §6.5 links it to the under-coverage. |
+| B11 | Fixed | §6.3 adds the fit-window-from-2000, severance-as-fixed-charge and floored-EBITDA rows, plus a table ranking 13 input changes by how far they move the β = 0.75 5% frontier. |
+| B15 | Fixed | §5 says the grid uses 10,000 paths against the pilot's 12,576, with a realized half-width of 0.51 points. |
+| B20 | Fixed | §6.3 has a threshold sweep from 1.5x to 4.0x (`passthrough.sensitivity.threshold_sweep`), including the 2.5x second threshold. |
+| B21 | Partly fixed | The Asian collar now has a result in §6.4: -0.13 points (-0.24 to -0.02), 0.24 points less protection than the standard collar. Nothing was cut. |
+| B22 | Fixed | §8 names PCG64 through `default_rng`, the antithetic construction and the `default_rng([seed, k])` stream separation. |
+
+Left as they are:
+
+| ID | Finding | Why it is left |
+|---|---|---|
+| B12 | The waterfall refinances any shortfall without a liquidity cap; funding gaps exceed committed liquidity on 37% to 47% of guidance-capex paths. | A cap needs a modeling decision on what happens when liquidity runs out: forced capex cuts, equity or state support, or default. That is an owner decision and well over 30 minutes. The funding-gap probabilities are reported in §6.2. |
+| B13 | Capex adds debt but no EBITDA in the base. | The 10% ROIC case is reported beside the base. Making it the base means choosing an unsourced return as the central case, which is the owner's call. |
+| B21 (the rest) | The Vasicek swap, the Excel workbook and the 18-configuration search add length without decision content. | Cutting sections is an authorial choice. The swap and selection results now carry a sentence of meaning each, and the workbook is the auditable deterministic core. |
+| B1, B2 | Transcripts and the pushed branch. | Owner actions: attach the transcripts to Gradescope and push `final`. |
+| B4 (the rest) | 2010-start backtest coverage and a longer backtest horizon. | Not requested in either fix list. A 36-month backtest needs a new overnight run. |
+
+`source/README.md` now gives Ma'aden's investor-relations link for the H1 2026 interim financial statements (`fr-maaden-q2-2026-en.pdf`), and the IR page and Q2 2026 earnings presentation beside the Argaam link for the Q2 release. The downloaded file has not been hashed against the recorded SHA-256 yet.

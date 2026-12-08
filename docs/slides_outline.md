@@ -34,8 +34,8 @@
 
 - Claim: A 75% aluminium collar moves the frontier by a few hundred million at most.
 - Figure: `results/figures/q12_frontier.png`
-- Support: Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: 9.2bn / 4.9bn / infeasible vs 9.5bn / 5.3bn / 0.5bn.
-- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.05"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.05"]`, `overnight.q12_optimize.frontier[0]["gbm_0.05"]`
+- Support: Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: 9.2bn / 4.9bn / infeasible vs 9.5bn / 5.3bn / 0.5bn. At 1.00, infeasible is a knife-edge: zero-capex breach is 5.05% (5.02% to 5.08%) on 2M paths, 0.05 points over 5%; floored segment EBITDA gives 0.5bn.
+- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.05"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.05"]`, `overnight.q12_optimize.frontier[0]["gbm_0.05"]`, `joint_confidence.zero_capex_beta_1_pooled_1m.constant_rate`, `passthrough.sensitivity.segment_ebitda_floor.by_beta["1.00"].frontier.high["0.05"]`
 
 ## 6. Deferral trades EBITDA for headroom
 
@@ -62,5 +62,5 @@
 
 - Claim: Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.
 - Figure: `results/figures/credit_frontier_by_passthrough.png`
-- Support: Frontier at 5%, monthly to annual-scale calibration, 0.50 / 0.75 / 1.00: 6.8bn to 9.2bn / 0.9bn to 4.9bn / infeasible to infeasible. Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; Note 46.1.3 case 11.2bn; guidance 15.5bn. At FY25 actual capex (6.9bn) breach is 0.7% / 10.6% / 22.6%.
-- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`, `overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]`, `passthrough.named_capex.by_beta["0.50"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["0.75"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.any_year_high`
+- Support: Frontier at 5%, monthly to annual-scale calibration, 0.50 / 0.75 / 1.00: 6.8bn to 9.2bn / 0.9bn to 4.9bn / infeasible to infeasible. Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; Note 46.1.3 case 11.2bn; guidance 15.5bn. At 1.00, infeasible is a knife-edge: zero-capex breach is 5.05% (5.02% to 5.08%) on 2M paths, 0.05 points over 5%; floored segment EBITDA gives 0.5bn. At FY25 actual capex (6.9bn) breach is 0.7% / 10.6% / 22.6%.
+- Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`, `joint_confidence.zero_capex_beta_1_pooled_1m.constant_rate`, `passthrough.sensitivity.segment_ebitda_floor.by_beta["1.00"].frontier.high["0.05"]`, `overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]`, `passthrough.named_capex.by_beta["0.50"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["0.75"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.any_year_high`
