@@ -265,3 +265,10 @@ The report also fixes §6.5: the OU figure the report relies on is the Kendall-c
 | IS VRF reported in §5, β = 1.0 | 3.7 to 7.5 | 3.7 to 5.6 at 3.0x; β = 0.5 flagged unreliable (ESS 11) | `overnight.q4_importance.rows_x3[i].variance_reduction_factor`, `overnight["q4_importance__beta0.50"].rows_x3[0].is` |
 | OU zero-capex breach, β = 1.0, as reported | 0.32% (raw fit) | 0.93% (0.74 to 1.12%) corrected, 0.32% raw beside it | `overnight.q5_ou.rows[0].p_ou_c`, `.p_ou_hat` |
 | SAA validation, β = 0.75 | not reported | fresh stream 4.86% (4.73 to 4.98%); s* at 2n 4.94bn | `overnight["q12_optimize__beta0.75"].frontier[0].validation` |
+
+### Verification
+
+- `pytest`: 224 passed (2 min 44 s) in the working tree.
+- `run_all.py --full`: exit 0, 24 min 19 s.
+- Report PDF rebuilt with `scripts/build_report_pdf.py` (headless Edge, MathJax); 18 pages, no 0x08 character, β renders.
+- Fresh clone of `final` at `f23f3d0` into a temp folder, new `py -3.13` venv, `pip install -r requirements.txt`: 224 tests passed (3 min 3 s), `run_all.py` and the five document builders exited 0, and the only differences from the committed files are the git-hash stamps in `README.md`, `results/credit.json` and `results/results.json`.
