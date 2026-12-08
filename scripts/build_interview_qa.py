@@ -145,6 +145,7 @@ def overnight_items(c):
     q2 = {r["capex"]: r for r in o["q2_tail"]["rows"]}
     q3 = _row(o["q3_corporate"]["rows"], capex=g)
     q4 = o["q4_importance"]["rows_x3"][0]
+    q4lo = o["q4_importance__beta0.50"]["rows_x3"][0]
     q5 = {r["capex"]: r for r in o["q5_ou"]["rows"]}
     fit = o["q5_ou"]["fit"]["hat"]["params"]
     bt = o["q6_backtest"]["rolling"]
@@ -169,11 +170,13 @@ def overnight_items(c):
          f"Resampling the five observed quarterly gaps adds {100 * q3['diff_diff']:+.2f} pts [{100 * q3['diff_lo']:+.2f}, {100 * q3['diff_hi']:+.2f}] to breach probability at guidance capex. It is significant but small, and five quarters is a thin sample.",
          "paired CRN difference", "overnight.q3_corporate.rows"),
         ("How do you estimate a probability near 5% precisely?",
-         f"Importance sampling with a cross-entropy mean shift: at zero capex it gives {_ci(q4['is'])} with an SE {q4['se_ratio_crude_over_is']:.2f} times smaller than crude MC at the same n.",
+         f"Importance sampling with a cross-entropy mean shift: at zero capex it gives {_ci(q4['is'])} with an SE {q4['se_ratio_crude_over_is']:.2f} times smaller than crude MC at the same n, and an effective sample size of {q4['is']['effective_sample_size']:,.0f}. "
+         f"It fails at pass-through 0.5, where breaches are so rare that the shift is fitted to almost nothing: the effective sample size is {q4lo['is']['effective_sample_size']:.0f} and the mean weight is {q4lo['is']['mean_weight']:.2f} instead of 1. "
+         f"There I rely on crude Monte Carlo with the rule-of-three bound, below {100 * q4lo['crude']['hi']:.3f}%.",
          "likelihood-ratio weighting", "overnight.q4_importance.rows_x3"),
         ("Is GBM the right price model?",
          f"Not obviously. On CPI-deflated prices ADF rejects a unit root for aluminium (p = {fit['aluminum']['adf_p_value']:.3f}), is borderline for DAP ({fit['dap']['adf_p_value']:.3f}) and does not for gold ({fit['gold']['adf_p_value']:.2f}). "
-         f"Under OU, breach at zero capex is {_ci(q5[0.0]['p_ou_hat'])} against {_ci(q5[0.0]['p_gbm'])} under GBM, so model risk is as large as any policy effect.",
+         f"Under OU with the Kendall-corrected fit, breach at zero capex is {_ci(q5[0.0]['p_ou_c'])} ({_ci(q5[0.0]['p_ou_hat'])} with the raw fit) against {_ci(q5[0.0]['p_gbm'])} under GBM, so model risk is as large as any policy effect.",
          "AR(1) with Kendall correction; exact OU step", "overnight.q5_ou"),
         ("Did you backtest the price bands?",
          f"Yes, rolling 10-year fits, 12 months ahead. GBM P5-P95 bands cover aluminium {100 * bt['aluminum']['full']['gbm']['coverage']:.0f}%, DAP {100 * bt['dap']['full']['gbm']['coverage']:.0f}% and gold {100 * bt['gold']['full']['gbm']['coverage']:.0f}% of outcomes against a 90% target; Newey-West CIs are wide because the windows overlap.",

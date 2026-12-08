@@ -213,3 +213,55 @@ Rows labelled ANALYST (119; simulation settings, grids and model switches, each 
 - [ ] Decide the open model questions: the liquidity cap after the December 2027 RCF maturity, the severance fee basis, and whether the Phosphate 3 ramp or the H1-26 anchor should become the base.
 - [ ] Replace or remove the four PLACEHOLDER rows, and source the Phosphate 3 capacity and ramp.
 - [ ] Submit the final report by December 16.
+
+## Review fixes
+
+Work done on 2026-12-07 against `docs/review.md` (findings B1 to B23). Seed 42 throughout; every number below is read from `results/credit.json` after `run_all.py --full` (24 min 19 s, exit 0). Nothing was pushed, merged or tagged, and `docs/ai_transcripts/` was not touched. The base model is unchanged: every base headline key below has the same value as at `b829860`. The new results are cases reported beside the base.
+
+### Status by finding
+
+| ID | Status | What changed, or why not |
+|---|---|---|
+| B1 | Partly fixed | `final_report.md` Appendix C and `README.md` now say the transcripts are attached to the Gradescope submission and are not in the repository. Exporting and attaching them is an owner action. |
+| B2 | Partly fixed | `source/README.md` (now tracked through a `.gitignore` exception) lists every filing with its public link, date and SHA-256; `HOW_TO_RUN.md` points to it instead of the uncommitted PDFs. The `final` branch is still not on `origin`: pushing is an owner action. |
+| B3 | Fixed | `credit_mc.calibration_estimates` computes annual-scale volatility and correlation from overlapping 12-month changes, with chi-square and Fisher z intervals on n = 16 non-overlapping years. The annual-scale case is a column in the §6.1 breach and frontier tables and the §6.4 policy frontier table, and the frontier is reported as a range (decision 65). |
+| B4 | Fixed | The report says the monthly base understates joint downside risk and ties it to the backtest under-coverage (§1, §6.1, §6.5). Annual-scale volatility alone and correlation alone are separate rows in §6.3. The 2010-start coverage figures and a longer backtest horizon were not added. |
+| B5 | Not fixed | Not in the fix list. The DAP Lilliefors rejection is still not stated in the report. |
+| B6 | Fixed | Selection reruns at guidance capex (15.5bn) on batch means of antithetic pairs; δ = 1 point, justified as about SAR 0.19bn of capex at β = 0.75 (decision 67). The degenerate zero-capex result is removed from the report and marked superseded in `decisions.md` §39. |
+| B7 | Fixed | §6.1 has the fresh-stream and doubled-n validation table. |
+| B8 | Not fixed | Not in the fix list. No joint-confidence statement or Bonferroni adjustment was added. |
+| B9 | Fixed | §9(c) rewritten: ESS and mean-weight diagnostics (`importance.diagnose`, decision 68), where and why IS failed, the withdrawn "multi-level" claim, and the crude rule-of-three estimate the report relies on. §5 VRF range corrected to 3.7 to 5.6. |
+| B10 | Fixed | Q10 adds `history_rows` at 0.0667 a year (3 events in 45 years, decision 69). The 0.5-a-year row is labelled a stress scenario in §6.4 and on slide 7. |
+| B11 | Partly fixed | The 2026 spot-start case is in §1, §6.3 (table and a paragraph saying it cuts against the headline) and the video. The fit-window and severance sensitivities and the tornado table were not added. |
+| B12 | Partly fixed | Funding-gap probabilities at every named capex are in `credit.json` and §6.2. The waterfall still refinances without a liquidity cap. |
+| B13 | Partly fixed | New-capex EBITDA at 10% ROIC with a 2-year lag (`capex_return`, decision 66) is a §6.3 row, in the summary and in the video. The base still adds no EBITDA from capex. |
+| B14 | Not fixed | Not in the fix list. The β = 1.0 "none" is still not qualified with the pooled 1M estimate or an EBITDA-floor case. |
+| B15 | Not fixed | Not in the fix list. |
+| B16 | Fixed | §12 and Appendix A cite slide-level lectures: variance reduction to IEOR 221 Module 10 pp. 9 to 11, SAA to Lecture 16 slide 22 and Lecture 17 slides 16 to 18, plus the L10 to L15 rows. The same table is in `final_report_generated.md`. |
+| B17 | Fixed | `decisions.md` §18 (3/(n/2)), §39 (5.04% and 5.06%) and the nominal-versus-real ADF entry are corrected. |
+| B18 | Fixed | The three backspace characters and the stray `|` are gone; `scripts/build_report_pdf.py` rebuilds the HTML and PDF and refuses a 0x08 character. β renders in the PDF (checked on page 4). |
+| B19 | Fixed | `HOW_TO_RUN.md` notes `py -3.13` and the four-minute test time. |
+| B20 | Not fixed | Not in the fix list. The 2.5x threshold and the threshold sweep are still not reported. |
+| B21 | Not fixed | Not in the fix list. |
+| B22 | Not fixed | Not in the fix list. |
+| B23 | Fixed | Video script: a ± interval on the headline, the antithetic line corrected, selection at guidance with the δ sentence, 100,000 paths for the frontier, outages history-first, calibration and spot start under model risk. 1,000 to 1,500 spoken words, 10:00, no colons, semicolons or brackets (`test_final_docs`). |
+
+The report also fixes §6.5: the OU figure the report relies on is the Kendall-corrected 0.93%, with the raw-fit 0.32% beside it, and the sign flip at guidance is attributed to the raw fit.
+
+### Old versus new headline numbers
+
+| Quantity | Before (`b829860`) | After | Key |
+|---|---|---|---|
+| Zero-capex breach, β = 0.50 / 0.75 / 1.00 | 0.00% / 0.29% / 5.22% | unchanged | `passthrough.by_beta["…"].zero_capex.high.p` |
+| Guidance breach, β = 0.75 | 52.70% | unchanged | `passthrough.by_beta["0.75"].headline[2].any_year.p` |
+| 5% frontier, monthly, β = 0.50 / 0.75 / 1.00 / Note 46.1.3 | 9.2 / 4.9 / none / 9.9bn | unchanged | `overnight["q12_optimize__beta…"].frontier[0]["gbm_0.05"]`, `overnight.q12_optimize__filing.frontier[0]["gbm_0.05"]` |
+| 5% frontier, annual-scale, β = 0.50 / 0.75 / 1.00 | not computed | 6.8 / 0.9 / none | `overnight["q12_optimize__annual_beta…"].frontier[0]["gbm_0.05"]` |
+| 5% frontier reported, β = 0.50 / 0.75 | single value | 6.8 to 9.2 / 0.9 to 4.9bn | the two rows above |
+| Al-DAP correlation, monthly / annual-scale | 0.09 / not computed | 0.09 (-0.05 to 0.22) / 0.67 (0.26 to 0.88), n = 16 | `passthrough.sensitivity.calibration.estimates` |
+| Guidance breach, 2026 spot start, β = 0.75 | not reported | 25.09% (24.40 to 25.78%) | `passthrough.sensitivity.start_prices_2026.named_capex["0.75"].guidance.any_year_high` |
+| Guidance breach, 10% ROIC on capex, β = 0.75 | not computed | 35.73% (35.10 to 36.36%) | `passthrough.sensitivity.capex_return.named_capex["0.75"].guidance.any_year_high` |
+| Outage effect at 16bn, β = 0.50 / 0.75 / 1.00 | +41.24 / +32.84 / +25.99 pts (unlabelled) | history rate +10.28 / +7.34 / +5.23 pts; stress unchanged | `overnight["q10_disruption__beta…"].history_rows[92].diff`, `.rows[560].diff` |
+| Selection | KN keeps three collar configs at zero capex (degenerate) | at guidance, subset keeps 75% collar + 50% deferral ± swap; vs no policy -10.83 pts (-11.03 to -10.62) at 0.75 | `overnight["q12_optimize__beta0.75"].selection_guidance` |
+| IS VRF reported in §5, β = 1.0 | 3.7 to 7.5 | 3.7 to 5.6 at 3.0x; β = 0.5 flagged unreliable (ESS 11) | `overnight.q4_importance.rows_x3[i].variance_reduction_factor`, `overnight["q4_importance__beta0.50"].rows_x3[0].is` |
+| OU zero-capex breach, β = 1.0, as reported | 0.32% (raw fit) | 0.93% (0.74 to 1.12%) corrected, 0.32% raw beside it | `overnight.q5_ou.rows[0].p_ou_c`, `.p_ou_hat` |
+| SAA validation, β = 0.75 | not reported | fresh stream 4.86% (4.73 to 4.98%); s* at 2n 4.94bn | `overnight["q12_optimize__beta0.75"].frontier[0].validation` |

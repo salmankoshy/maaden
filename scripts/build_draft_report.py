@@ -117,6 +117,14 @@ class Keys:
     def q12(self, b, hedge=0.0, trigger=None, defer=0.0, swap=0.0):
         return self.n.find(f"{ov('q12_optimize', b)}.frontier", hedge=hedge, trigger=trigger, defer=defer, swap=swap)
 
+    def q12a(self, b, hedge=0.0, trigger=None, defer=0.0, swap=0.0):
+        """Q12 frontier row at the annual-scale price calibration (decisions 65)."""
+        return self.n.find(f'overnight["q12_optimize__annual_beta{b}"].frontier', hedge=hedge, trigger=trigger, defer=defer, swap=swap)
+
+    def q10h(self, b, capex=16000.0, months=12.0, haircut=0.5):
+        """Q10 outage row at the rate the cited history supports (decisions 69)."""
+        return self.n.find(f"{ov('q10_disruption', b)}.history_rows", capex=capex, mean_months=months, haircut=haircut)
+
     def q7(self, b, capex, ratio=0.75):
         return self.n.find(f"{ov('q7_collar', b)}.gbm.rows", capex=capex, ratio=ratio)
 
@@ -293,8 +301,8 @@ SLIDES = [
     ("The data cannot pick a pass-through", "Six quarters give intervals that contain both 0.5 and 1.0.", "credit_passthrough_regression.png"),
     ("Collars buy little", "A 75% aluminium collar moves the frontier by a few hundred million at most.", "q12_frontier.png"),
     ("Deferral trades EBITDA for headroom", "Deferral cuts breach most at high capex and leaves a backlog past 2030.", "q9_deferral.png"),
-    ("Long outages are the largest effect tested", "Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.", "q10_disruption.png"),
-    ("Model risk is as large as policy", "GBM and OU disagree by more than the hedge moves the result; bands under-cover.", "q5_ou_vs_gbm.png"),
+    ("Outages: material at the historical rate, severe as a stress", "At the rate history supports, year-long outages add several points at 16bn; one every two years is a stress scenario.", "q10_disruption.png"),
+    ("Calibration and price model move the answer as much as policy", "Annual-scale volatility and correlation lower the frontier; the base understates joint downside, as the backtest shows.", "q5_ou_vs_gbm.png"),
     ("What a lender needs to know", "Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.", "credit_frontier_by_passthrough.png"),
 ]
 
@@ -324,10 +332,12 @@ def slide_support(c):
         (f"Frontier at 5%, no policy vs 75% collar, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.05"]', 'bn')} vs {tri(lambda b: k.q12(b, hedge=0.75) + '["gbm_0.05"]', 'bn')}.",
          cite(lambda b: k.q12(b) + '["gbm_0.05"]')),
         (f"Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: {tri(lambda b: k.q9(b) + '.diff', 'pts')}.", cite(lambda b: k.q9(b) + ".diff")),
-        (f"Outages 0.5/yr, 12-month mean, 50% haircut, 16bn: {tri(lambda b: k.q10(b) + '.diff', 'pts')}.", cite(lambda b: k.q10(b) + ".diff")),
-        (f"Zero capex GBM vs OU at pass-through 1.0: {fmt(n.v(k.q5('1.00', 0.0) + '.p_gbm.p'), 'pct')} vs {fmt(n.v(k.q5('1.00', 0.0) + '.p_ou_hat.p'), 'pct')}; DAP band coverage {fmt(n.v('overnight.q6_backtest.rolling.dap.full.gbm.coverage'), 'pct1')} vs 90% target.",
-         f"`{k.q5('1.00', 0.0)}`, `overnight.q6_backtest.rolling.dap.full.gbm`"),
-        (f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; Note 46.1.3 case {fmt(n.v('overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]'), 'bn')}; guidance {g / 1e3:.1f}bn. "
+        (f"16bn, 12-month mean, 50% haircut, 0.50 / 0.75 / 1.00. History rate {n.v('overnight.q10_disruption.lambda_history'):.3f} a year: {tri(lambda b: k.q10h(b) + '.diff', 'pts')}. Stress, 0.5 a year: {tri(lambda b: k.q10(b) + '.diff', 'pts')}.",
+         cite(lambda b: k.q10h(b) + ".diff") + ", " + cite(lambda b: k.q10(b) + ".diff")),
+        (f"5% frontier at pass-through 0.75: monthly calibration {fmt(n.v(k.q12('0.75') + '[\"gbm_0.05\"]'), 'bn')}, annual-scale {fmt(n.v(k.q12a('0.75') + '[\"gbm_0.05\"]'), 'bn')}, mean-reverting {fmt(n.v(k.q12('0.75') + '[\"ou_0.05\"]'), 'bn')}. DAP band coverage {fmt(n.v('overnight.q6_backtest.rolling.dap.full.gbm.coverage'), 'pct1')} vs 90% target.",
+         f"`{k.q12('0.75')}`, `{k.q12a('0.75')}`, `overnight.q6_backtest.rolling.dap.full.gbm`"),
+        (f"Frontier at 5%, monthly to annual-scale calibration, 0.50 / 0.75 / 1.00: {' / '.join(fmt(n.v(k.q12a(b) + '[\"gbm_0.05\"]'), 'bn') + ' to ' + fmt(n.v(k.q12(b) + '[\"gbm_0.05\"]'), 'bn') for b in BETAS)}. "
+         f"Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: {tri(lambda b: k.q12(b) + '["gbm_0.1"]', 'bn')}; Note 46.1.3 case {fmt(n.v('overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]'), 'bn')}; guidance {g / 1e3:.1f}bn. "
          f"At FY25 actual capex ({fmt(n.v('passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.capex'), 'bn')}) breach is {tri(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high.p', 'pct1')}.",
          cite(lambda b: k.q12(b) + '["gbm_0.1"]') + ", `overnight.q12_optimize__filing.frontier[0][\"gbm_0.1\"]`, " + cite(lambda b: f'passthrough.named_capex.by_beta["{b}"].ramp_off.fy25_actual.any_year_high')),
     ]

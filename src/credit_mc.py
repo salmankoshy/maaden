@@ -54,14 +54,76 @@ def ltm_anchor(a, px):
     return seg, corp, p0
 
 
-def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=None):
+def _chi2_sigma_ci(s, df, z):
+    from scipy import stats
+    tail = stats.norm.sf(z)
+    return [float(s * np.sqrt(df / stats.chi2.ppf(1 - tail, df))), float(s * np.sqrt(df / stats.chi2.ppf(tail, df)))]
+
+
+def _fisher_ci(r, n, z):
+    h = z / np.sqrt(n - 3)
+    return [float(np.tanh(np.arctanh(r) - h)), float(np.tanh(np.arctanh(r) + h))]
+
+
+def calibration_estimates(a=None, price_df=None):
+    """Monthly (base) and annual-scale sigma and correlation over the Tier 2 fit window, each with a 95% interval.
+    Monthly: sigma = sd(monthly log return) x sqrt(12), chi-square interval on n - 1 returns; Fisher-z for correlation on n.
+    Annual scale: overlapping k-month log changes (k = calib_annual_horizon_months). Overlapping changes are not
+    independent, so the intervals use the number of non-overlapping k-month windows as the sample size (decisions 65).
+    The calendar-year-average cross-check uses the full calendar years inside the window."""
+    a = a or Assumptions()
+    px = load_prices() if price_df is None else price_df
+    window = px.loc[a.str("price_fit_start"):a.str("price_anchor_date"), COMMODITIES]
+    z = a.num("credit_mc_ci_z")
+    mpy, k = int(a.num("months_per_year")), int(a.num("calib_annual_horizon_months"))
+    lp = np.log(window.values)
+    r1 = np.diff(lp, axis=0)
+    rk = lp[k:] - lp[:-k]
+    n1, n_years = len(r1), len(r1) // k
+    s1 = r1.std(axis=0, ddof=1) * np.sqrt(mpy)
+    sk = rk.std(axis=0, ddof=1) * np.sqrt(mpy / k)
+    c1, ck = np.corrcoef(r1, rowvar=False), np.corrcoef(rk, rowvar=False)
+    years = window.index.year
+    full = [y for y in sorted(set(years)) if (years == y).sum() == mpy]
+    ann = window[np.isin(years, full)].groupby(window[np.isin(years, full)].index.year).mean()
+    ca = np.corrcoef(np.diff(np.log(ann.values), axis=0), rowvar=False)
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    name = lambda i, j: f"{COMMODITIES[i]}-{COMMODITIES[j]}"
+    return {
+        "window": [str(window.index[0].date()), str(window.index[-1].date())], "horizon_months": k,
+        "n_monthly_returns": n1, "n_overlapping_changes": len(rk), "n_non_overlapping_years": n_years,
+        "monthly": {"sigma": dict(zip(COMMODITIES, s1.tolist())),
+                    "sigma_ci": {c: _chi2_sigma_ci(s1[i], n1 - 1, z) for i, c in enumerate(COMMODITIES)},
+                    "corr": {name(i, j): float(c1[i, j]) for i, j in pairs},
+                    "corr_ci": {name(i, j): _fisher_ci(c1[i, j], n1, z) for i, j in pairs}, "corr_matrix": c1.tolist()},
+        "annual": {"sigma": dict(zip(COMMODITIES, sk.tolist())),
+                   "sigma_ci": {c: _chi2_sigma_ci(sk[i], n_years - 1, z) for i, c in enumerate(COMMODITIES)},
+                   "corr": {name(i, j): float(ck[i, j]) for i, j in pairs},
+                   "corr_ci": {name(i, j): _fisher_ci(ck[i, j], n_years, z) for i, j in pairs}, "corr_matrix": ck.tolist()},
+        "calendar_year_average_check": {"years": [int(full[0]), int(full[-1])], "n_changes": len(ann) - 1,
+                                        "corr": {name(i, j): float(ca[i, j]) for i, j in pairs}},
+    }
+
+
+def capex_return(capex, a=None, n_years=None):
+    """EBITDA added by new capex (sensitivity, decisions 66): capex spent in model year t earns capex_return_roic a year
+    from year t + capex_return_lag_years. Constant capex c gives roic x c x max(0, t - lag + 1) in year t (0-based)."""
+    a = a or Assumptions()
+    n = n_years or len(model_years(a))
+    lag = int(a.num("capex_return_lag_years"))
+    return a.num("capex_return_roic") * capex * np.maximum(0, np.arange(n) - lag + 1).astype(float)
+
+
+def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=None, calib=None):
     """Price and segment inputs. sigma, correlation: monthly log returns from price_fit_start to the anchor.
     beta: pass-through, the share of a revenue move that reaches segment EBITDA. Scalar or one per segment.
     1.0 = costs fixed (the stress end). Default: credit_passthrough_legacy.
     p0: optional start prices (USD per unit, one per commodity) for the start-price sensitivity; segment EBITDA
     is moved by the same beta x revenue slope so the start state is consistent.
     ramp: True switches on the Phosphate 3 volume ramp (p3_* rows). Off reproduces every earlier number exactly.
-    anchor: None (31-Dec-25 / FY25 base) or 'h1_26' (LTM to Q2-26 start, first step a half year; decisions 62)."""
+    anchor: None (31-Dec-25 / FY25 base) or 'h1_26' (LTM to Q2-26 start, first step a half year; decisions 62).
+    calib: None (monthly sigma and correlation, the base), 'annual' (both from 12-month changes), 'annual_corr' or
+    'annual_vol' (one of the two; decisions 65)."""
     a = a or Assumptions()
     if beta is None:
         beta = a.num("credit_passthrough_legacy")
@@ -70,6 +132,14 @@ def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=Non
     dt = 1 / a.num("months_per_year")
     sigma = np.array([prices.fit_gbm(window[c].values, dt)[1] for c in COMMODITIES])
     corr = np.corrcoef(np.diff(np.log(window.values), axis=0), rowvar=False)
+    if calib is not None:
+        if calib not in ("annual", "annual_corr", "annual_vol"):
+            raise ValueError(f"calib {calib!r}")
+        est = calibration_estimates(a, px)["annual"]
+        if calib in ("annual", "annual_vol"):
+            sigma = np.array([est["sigma"][c] for c in COMMODITIES])
+        if calib in ("annual", "annual_corr"):
+            corr = np.array(est["corr_matrix"])
     fx = a.num("fx_sar_per_usd", "peg")
     fy_p0, rev, seg, q_fx = [], [], [], []
     for ebitda_key, q_key, realized_key, col in SEGMENTS:
@@ -94,7 +164,7 @@ def load_model(a=None, price_df=None, beta=None, p0=None, ramp=False, anchor=Non
     start = fy_p0 if p0 is None else np.asarray(p0, dtype=float)
     seg = seg + sens * (start - fy_p0)
     return {"sigma": sigma, "corr": corr, "chol": np.linalg.cholesky(corr), "p0": start, "p0_fy25": fy_p0,
-            "beta": beta, "rev_sens": rev, "sens": sens, "q_fx": np.array(q_fx), "seg_ebitda": seg,
+            "beta": beta, "calib": calib, "rev_sens": rev, "sens": sens, "q_fx": np.array(q_fx), "seg_ebitda": seg,
             "corporate": corporate, "vol_scale": p3_volume_scale(a) if ramp else None, "step_dt": step_dt,
             "n_paths": int(a.num("sim_n_paths")), "seed": int(a.num("sim_seed")), "n_obs": len(window) - 1,
             "z": a.num("credit_mc_ci_z"), "ebitda_pct": [float(q) for q in a.list("credit_mc_ebitda_percentiles")],
@@ -148,8 +218,9 @@ def make_draws_for(inp, model, n_paths=None, seed=None, antithetic=True):
     return make_draws(n, len(inp["years"]), len(COMMODITIES), model["seed"] if seed is None else seed, antithetic)
 
 
-def leverage_paths(E, capex, inp):
-    return credit.waterfall(E, capex, inp)["L"]
+def leverage_paths(E, capex, inp, ebitda_add=None):
+    """ebitda_add: optional function capex -> per-year EBITDA added (the new-capex EBITDA sensitivity)."""
+    return credit.waterfall(E if ebitda_add is None else E + ebitda_add(capex), capex, inp)["L"]
 
 
 def pair_ci(flags, z):
@@ -206,14 +277,14 @@ def breach_curve(E, inp, model):
     return [{"x": float(x), **pair_ci((L > x).any(axis=1), model["z"])} for x in model["curve_x"]]
 
 
-def headline(E, inp, model, breakevens):
+def headline(E, inp, model, breakevens, ebitda_add=None):
     """P at 2026 guidance capex and at the flat-EBITDA Tier 1 breakeven, for both thresholds."""
     out = []
     for k, x in inp["thresholds"].items():
         be = next(r["breakeven_capex"] for r in breakevens if r["scenario"] == "flat" and r["threshold"] == x)
         for label, capex in (("2026 guidance", inp["capex_guidance"]), ("Tier 1 breakeven", be)):
             out.append({"threshold": x, "capex_label": label, "capex": capex,
-                        **breach_row(leverage_paths(E, capex, inp), x, model["z"])})
+                        **breach_row(leverage_paths(E, capex, inp, ebitda_add), x, model["z"])})
     return out
 
 

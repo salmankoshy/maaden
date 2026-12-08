@@ -15,21 +15,25 @@
     "capex": 0.0,
     "combined_half_width": 4.655806188057516e-14,
     "crude": {
-      "hi": 0.0,
+      "hi": 1.5e-05,
       "lo": 0.0,
       "p": 0.0,
-      "se": 0.0
+      "se": 0.0,
+      "zero_hit_bound": true
     },
     "is": {
       "effective_sample_size": 3.5230378931478694,
+      "ess_ok": false,
       "hi": 2.7585741383305346e-12,
       "lo": 2.665458014569384e-12,
       "mean_weight": 0.005791981905361997,
       "mean_weight_se": 0.003085785967957829,
       "p": 2.7120160764499593e-12,
       "se": 2.3754113204375083e-14,
-      "share_breach_under_shift": 0.521015
+      "share_breach_under_shift": 0.521015,
+      "weight_check_ok": false
     },
+    "is_reliable": false,
     "mu_by_factor": [
       -9.789666660847516,
       -9.41919481992223,
@@ -40,6 +44,7 @@
     "n_pilot": 20000,
     "se_ratio_crude_over_is": 0.0,
     "variance_reduction_factor": 0.0,
+    "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
     "x": 5.0
   },
   "passthrough_beta": 0.5,
@@ -49,21 +54,25 @@
       "capex": 0.0,
       "combined_half_width": 1.3528157571492046e-11,
       "crude": {
-        "hi": 0.0,
+        "hi": 1.5e-05,
         "lo": 0.0,
         "p": 0.0,
-        "se": 0.0
+        "se": 0.0,
+        "zero_hit_bound": true
       },
       "is": {
         "effective_sample_size": 11.4460802737902,
+        "ess_ok": false,
         "hi": 4.700213189134276e-10,
         "lo": 4.4296500377044353e-10,
         "mean_weight": 0.03154023514351235,
         "mean_weight_se": 0.009322345426934976,
         "p": 4.564931613419356e-10,
         "se": 6.902121209944922e-12,
-        "share_breach_under_shift": 0.47935
+        "share_breach_under_shift": 0.47935,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -7.470889513115488,
         -7.39663104628252,
@@ -74,6 +83,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 0.0,
       "variance_reduction_factor": 0.0,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -81,21 +91,25 @@
       "capex": 500.0,
       "combined_half_width": 5.177335044975784e-10,
       "crude": {
-        "hi": 0.0,
+        "hi": 1.5e-05,
         "lo": 0.0,
         "p": 0.0,
-        "se": 0.0
+        "se": 0.0,
+        "zero_hit_bound": true
       },
       "is": {
         "effective_sample_size": 10.505956102004856,
+        "ess_ok": false,
         "hi": 4.54210859120624e-09,
         "lo": 3.5066415822110834e-09,
         "mean_weight": 0.06991170780772953,
         "mean_weight_se": 0.021568592190109055,
         "p": 4.0243750867086615e-09,
         "se": 2.6414974719264204e-10,
-        "share_breach_under_shift": 0.50875
+        "share_breach_under_shift": 0.50875,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -7.598329375215374,
         -7.167914445013273,
@@ -106,6 +120,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 0.0,
       "variance_reduction_factor": 0.0,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -113,21 +128,25 @@
       "capex": 1000.0,
       "combined_half_width": 4.907954914123747e-10,
       "crude": {
-        "hi": 0.0,
+        "hi": 1.5e-05,
         "lo": 0.0,
         "p": 0.0,
-        "se": 0.0
+        "se": 0.0,
+        "zero_hit_bound": true
       },
       "is": {
         "effective_sample_size": 15.313902403940892,
+        "ess_ok": false,
         "hi": 2.8246179870370066e-08,
         "lo": 2.726458888754532e-08,
         "mean_weight": 0.11673342141452303,
         "mean_weight_se": 0.029828865471956102,
         "p": 2.7755384378957693e-08,
         "se": 2.504058629654973e-10,
-        "share_breach_under_shift": 0.522265
+        "share_breach_under_shift": 0.522265,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -7.104068785186906,
         -7.472962062141686,
@@ -138,6 +157,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 0.0,
       "variance_reduction_factor": 0.0,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -145,21 +165,25 @@
       "capex": 1500.0,
       "combined_half_width": 2.8039664729206142e-09,
       "crude": {
-        "hi": 0.0,
+        "hi": 1.5e-05,
         "lo": 0.0,
         "p": 0.0,
-        "se": 0.0
+        "se": 0.0,
+        "zero_hit_bound": true
       },
       "is": {
         "effective_sample_size": 17.36488535180393,
+        "ess_ok": false,
         "hi": 1.6732765300207702e-07,
         "lo": 1.617197200562358e-07,
         "mean_weight": 0.17308172577764364,
         "mean_weight_se": 0.041533400308121894,
         "p": 1.645236865291564e-07,
         "se": 1.4305951392452114e-09,
-        "share_breach_under_shift": 0.53521
+        "share_breach_under_shift": 0.53521,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -7.001966349997275,
         -7.005535708899494,
@@ -170,6 +194,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 0.0,
       "variance_reduction_factor": 0.0,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -184,14 +209,17 @@
       },
       "is": {
         "effective_sample_size": 3.079096810518963,
+        "ess_ok": false,
         "hi": 1.0173707843715929e-07,
         "lo": 2.45360857035202e-08,
         "mean_weight": 0.013401738381908428,
         "mean_weight_se": 0.007637429360489277,
         "p": 6.313658207033974e-08,
         "se": 1.9694130799397726e-08,
-        "share_breach_under_shift": 0.507285
+        "share_breach_under_shift": 0.507285,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -5.705998488385398,
         -8.92433365482874,
@@ -202,6 +230,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 253.8827456225134,
       "variance_reduction_factor": 64456.44852482584,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -216,14 +245,17 @@
       },
       "is": {
         "effective_sample_size": 3.079096810518963,
+        "ess_ok": false,
         "hi": 1.3646357806335314e-07,
         "lo": 5.4737743238224977e-08,
         "mean_weight": 0.013401738381908428,
         "mean_weight_se": 0.007637429360489277,
         "p": 9.560066065078905e-08,
         "se": 2.0848427251308203e-08,
-        "share_breach_under_shift": 0.63027
+        "share_breach_under_shift": 0.63027,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -5.705998488385398,
         -8.92433365482874,
@@ -234,6 +266,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 239.8262439525868,
       "variance_reduction_factor": 57516.627288405674,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -248,14 +281,17 @@
       },
       "is": {
         "effective_sample_size": 3.079096810518963,
+        "ess_ok": false,
         "hi": 1.9589635134746755e-05,
         "lo": -5.397044186891871e-06,
         "mean_weight": 0.013401738381908428,
         "mean_weight_se": 0.007637429360489277,
         "p": 7.096295473927442e-06,
         "se": 6.374152888173119e-06,
-        "share_breach_under_shift": 0.7356
+        "share_breach_under_shift": 0.7356,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -5.705998488385398,
         -8.92433365482874,
@@ -266,6 +302,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 1.5688241519744592,
       "variance_reduction_factor": 2.461209219818381,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -280,14 +317,17 @@
       },
       "is": {
         "effective_sample_size": 15.419357353452927,
+        "ess_ok": false,
         "hi": 3.3982808460948416e-05,
         "lo": 2.5638287500195692e-05,
         "mean_weight": 0.23781774637330513,
         "mean_weight_se": 0.06056133864680566,
         "p": 2.9810547980572052e-05,
         "se": 2.128704326722633e-06,
-        "share_breach_under_shift": 0.63636
+        "share_breach_under_shift": 0.63636,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -6.714914727203355,
         -6.99977586177697,
@@ -298,6 +338,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 9.684155393288151,
       "variance_reduction_factor": 93.78286568135198,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     },
     {
@@ -312,14 +353,17 @@
       },
       "is": {
         "effective_sample_size": 6.600227472187267,
+        "ess_ok": false,
         "hi": 0.000121608464153052,
         "lo": 8.769919415903369e-05,
         "mean_weight": 0.45151226352021256,
         "mean_weight_se": 0.1757454210217065,
         "p": 0.00010465382915604285,
         "se": 8.650323978065895e-06,
-        "share_breach_under_shift": 0.67049
+        "share_breach_under_shift": 0.67049,
+        "weight_check_ok": false
       },
+      "is_reliable": false,
       "mu_by_factor": [
         -6.618520608601233,
         -6.214416769933267,
@@ -330,6 +374,7 @@
       "n_pilot": 20000,
       "se_ratio_crude_over_is": 3.1656782299155544,
       "variance_reduction_factor": 10.021518655361277,
+      "variance_reduction_factor_note": "IS failed its diagnostics; the VRF is not meaningful",
       "x": 3.0
     }
   ]

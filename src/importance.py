@@ -74,3 +74,19 @@ def compare(capex, inp, model, x, n_pilot, n, seed, z, rho=None, max_iter=None):
             "se_ratio_crude_over_is": ratio, "variance_reduction_factor": ratio**2 if ratio is not None else None,
             "abs_gap": gap, "combined_half_width": z * float(np.hypot(i["se"], c["se"])),
             "mu_norm": float(np.sqrt((mu**2).sum())), "mu_by_factor": mu.sum(axis=0).tolist()}
+
+
+def diagnose(row, min_ess, k, z):
+    """Adds reliability flags in place (decisions 68). The IS estimate is reliable only if the effective sample size is at
+    least min_ess and the mean likelihood-ratio weight, whose expectation is 1, is within z standard errors of 1. Crude
+    estimates with no hits get the rule-of-three bound k/n (crude paths are iid)."""
+    i = row["is"]
+    i["weight_check_ok"] = bool(abs(i["mean_weight"] - 1) <= z * i["mean_weight_se"])
+    i["ess_ok"] = bool(i["effective_sample_size"] >= min_ess)
+    row["is_reliable"] = i["weight_check_ok"] and i["ess_ok"]
+    c = row["crude"]
+    if c["p"] == 0:
+        c["hi"], c["zero_hit_bound"] = k / row["n"], True
+    if not row["is_reliable"]:
+        row["variance_reduction_factor_note"] = "IS failed its diagnostics; the VRF is not meaningful"
+    return row

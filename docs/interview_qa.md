@@ -158,14 +158,14 @@ Resampling the five observed quarterly gaps adds +0.23 pts [+0.02, +0.44] to bre
 
 ## 23. How do you estimate a probability near 5% precisely?
 
-Importance sampling with a cross-entropy mean shift: at zero capex it gives 5.1% [5.0, 5.1] with an SE 2.37 times smaller than crude MC at the same n.
+Importance sampling with a cross-entropy mean shift: at zero capex it gives 5.1% [5.0, 5.1] with an SE 2.37 times smaller than crude MC at the same n, and an effective sample size of 5,243. It fails at pass-through 0.5, where breaches are so rare that the shift is fitted to almost nothing: the effective sample size is 11 and the mean weight is 0.03 instead of 1. There I rely on crude Monte Carlo with the rule-of-three bound, below 0.002%.
 
 - Formula: likelihood-ratio weighting
 - Source: overnight.q4_importance.rows_x3
 
 ## 24. Is GBM the right price model?
 
-Not obviously. On CPI-deflated prices ADF rejects a unit root for aluminium (p = 0.006), is borderline for DAP (0.070) and does not for gold (0.94). Under OU, breach at zero capex is 0.3% [0.2, 0.4] against 5.2% [4.8, 5.6] under GBM, so model risk is as large as any policy effect.
+Not obviously. On CPI-deflated prices ADF rejects a unit root for aluminium (p = 0.006), is borderline for DAP (0.070) and does not for gold (0.94). Under OU with the Kendall-corrected fit, breach at zero capex is 0.9% [0.7, 1.1] (0.3% [0.2, 0.4] with the raw fit) against 5.2% [4.8, 5.6] under GBM, so model risk is as large as any policy effect.
 
 - Formula: AR(1) with Kendall correction; exact OU step
 - Source: overnight.q5_ou

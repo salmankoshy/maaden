@@ -33,8 +33,8 @@ Frontier = largest constant capex whose 95% upper bound on breach probability is
 
 **Key risks and what would change the view.**
 - Cost pass-through: evidence of input costs moving with product prices (pass-through near 0.5) moves the 5% frontier to 9.2bn[^44]; fixed costs remove it.
-- Export outages: a year-long outage regime (0.5 a year, 50% haircut) adds +41.24 pts[^45] / +32.84 pts[^46] / +25.99 pts[^47] at 16bn, in an outage grid whose frequencies are not calibrated. In Q2-26, during the Hormuz closure, DAP output fell 28% (the release cites sulfur supply and logistics) while group EBITDA rose 3% on higher DAP prices.
-- Price model: OU instead of GBM changes zero-capex breach at 1.00 from 5.22%[^48] to 0.32%[^49]; backtest bands under-cover.
+- Export outages: at the history rate (3 events in 45 years) a year-long outage with a 50% haircut adds +10.28 pts[^45] / +7.34 pts[^46] / +5.23 pts[^47] at 16bn; the stress case at 0.5 a year adds +41.24 pts[^48] / +32.84 pts[^49] / +25.99 pts[^50]. In Q2-26, during the Hormuz closure, DAP output fell 28% (the release cites sulfur supply and logistics) while group EBITDA rose 3% on higher DAP prices.
+- Price model: OU instead of GBM changes zero-capex breach at 1.00 from 5.22%[^51] to 0.93%[^52] (Kendall-corrected fit; 0.32%[^53] with the raw fit); backtest bands under-cover.
 - Not modeled: new-capacity EBITDA (Phosphate 3 Phase 1 due online by end-2026), the H1-26 balance sheet (about 1.38x), covenant terms, sovereign support (the rating uplift from baa3 to Baa1).
 
 [^1]: `metrics.leverage`
@@ -81,8 +81,12 @@ Frontier = largest constant capex whose 95% upper bound on breach probability is
 [^42]: `overnight.q11_rates.rows[26].vs_unswapped.diff`
 [^43]: `overnight.q11_rates.swap_rate_5y`
 [^44]: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.05"]`
-[^45]: `overnight["q10_disruption__beta0.50"].rows[560].diff`
-[^46]: `overnight["q10_disruption__beta0.75"].rows[560].diff`
-[^47]: `overnight.q10_disruption.rows[560].diff`
-[^48]: `overnight.q5_ou.rows[0].p_gbm.p`
-[^49]: `overnight.q5_ou.rows[0].p_ou_hat.p`
+[^45]: `overnight["q10_disruption__beta0.50"].history_rows[92].diff`
+[^46]: `overnight["q10_disruption__beta0.75"].history_rows[92].diff`
+[^47]: `overnight.q10_disruption.history_rows[92].diff`
+[^48]: `overnight["q10_disruption__beta0.50"].rows[560].diff`
+[^49]: `overnight["q10_disruption__beta0.75"].rows[560].diff`
+[^50]: `overnight.q10_disruption.rows[560].diff`
+[^51]: `overnight.q5_ou.rows[0].p_gbm.p`
+[^52]: `overnight.q5_ou.rows[0].p_ou_c.p`
+[^53]: `overnight.q5_ou.rows[0].p_ou_hat.p`

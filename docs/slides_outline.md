@@ -44,23 +44,23 @@
 - Support: Defer 50% above 2.0x at 16bn, change in breach 0.50 / 0.75 / 1.00: -19.97 pts / -9.73 pts / -5.27 pts.
 - Keys: `overnight["q9_deferral__beta0.50"].rows[298].diff`, `overnight["q9_deferral__beta0.75"].rows[298].diff`, `overnight.q9_deferral.rows[298].diff`
 
-## 7. Long outages are the largest effect tested
+## 7. Outages: material at the historical rate, severe as a stress
 
-- Claim: Year-long outages, the length of Red Sea and Hormuz, add tens of points at high capex.
+- Claim: At the rate history supports, year-long outages add several points at 16bn; one every two years is a stress scenario.
 - Figure: `results/figures/q10_disruption.png`
-- Support: Outages 0.5/yr, 12-month mean, 50% haircut, 16bn: +41.24 pts / +32.84 pts / +25.99 pts.
-- Keys: `overnight["q10_disruption__beta0.50"].rows[560].diff`, `overnight["q10_disruption__beta0.75"].rows[560].diff`, `overnight.q10_disruption.rows[560].diff`
+- Support: 16bn, 12-month mean, 50% haircut, 0.50 / 0.75 / 1.00. History rate 0.067 a year: +10.28 pts / +7.34 pts / +5.23 pts. Stress, 0.5 a year: +41.24 pts / +32.84 pts / +25.99 pts.
+- Keys: `overnight["q10_disruption__beta0.50"].history_rows[92].diff`, `overnight["q10_disruption__beta0.75"].history_rows[92].diff`, `overnight.q10_disruption.history_rows[92].diff`, `overnight["q10_disruption__beta0.50"].rows[560].diff`, `overnight["q10_disruption__beta0.75"].rows[560].diff`, `overnight.q10_disruption.rows[560].diff`
 
-## 8. Model risk is as large as policy
+## 8. Calibration and price model move the answer as much as policy
 
-- Claim: GBM and OU disagree by more than the hedge moves the result; bands under-cover.
+- Claim: Annual-scale volatility and correlation lower the frontier; the base understates joint downside, as the backtest shows.
 - Figure: `results/figures/q5_ou_vs_gbm.png`
-- Support: Zero capex GBM vs OU at pass-through 1.0: 5.22% vs 0.32%; DAP band coverage 77.0% vs 90% target.
-- Keys: `overnight.q5_ou.rows[0]`, `overnight.q6_backtest.rolling.dap.full.gbm`
+- Support: 5% frontier at pass-through 0.75: monthly calibration 4.9bn, annual-scale 0.9bn, mean-reverting 9.1bn. DAP band coverage 77.0% vs 90% target.
+- Keys: `overnight["q12_optimize__beta0.75"].frontier[0]`, `overnight["q12_optimize__annual_beta0.75"].frontier[0]`, `overnight.q6_backtest.rolling.dap.full.gbm`
 
 ## 9. What a lender needs to know
 
 - Claim: Which pass-through is Ma'aden's? The frontier moves by billions with it, more than any policy moves it.
 - Figure: `results/figures/credit_frontier_by_passthrough.png`
-- Support: Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; Note 46.1.3 case 11.2bn; guidance 15.5bn. At FY25 actual capex (6.9bn) breach is 0.7% / 10.6% / 22.6%.
+- Support: Frontier at 5%, monthly to annual-scale calibration, 0.50 / 0.75 / 1.00: 6.8bn to 9.2bn / 0.9bn to 4.9bn / infeasible to infeasible. Frontier at 10%, no policy, 0.50 / 0.75 / 1.00: 10.4bn / 6.7bn / 2.7bn; Note 46.1.3 case 11.2bn; guidance 15.5bn. At FY25 actual capex (6.9bn) breach is 0.7% / 10.6% / 22.6%.
 - Keys: `overnight["q12_optimize__beta0.50"].frontier[0]["gbm_0.1"]`, `overnight["q12_optimize__beta0.75"].frontier[0]["gbm_0.1"]`, `overnight.q12_optimize.frontier[0]["gbm_0.1"]`, `overnight.q12_optimize__filing.frontier[0]["gbm_0.1"]`, `passthrough.named_capex.by_beta["0.50"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["0.75"].ramp_off.fy25_actual.any_year_high`, `passthrough.named_capex.by_beta["1.00"].ramp_off.fy25_actual.any_year_high`

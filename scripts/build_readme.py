@@ -244,7 +244,7 @@ python scripts/build_readme.py   # regenerates this file from the result files
 `run_all.py` never fetches data. Inputs are in `inputs/` (sourced, see `assumptions.csv`); modeling choices in `docs/decisions.md`.
 
 ## AI assistance
-AI credit: Anthropic's Claude (Claude Code and claude.ai) wrote the code and tests and drafted the documents. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md). Full AI transcripts are in docs/ai_transcripts/.
+AI credit: Anthropic's Claude (Claude Code and claude.ai) wrote the code and tests and drafted the documents. I chose the question, sourced and checked every input against Ma'aden's filings (page references in inputs/assumptions.csv), and made the modeling decisions (logged with reasons in docs/decisions.md). The full AI transcripts are attached to the Gradescope submission; they are not in this repository.
 """
     (ROOT / "README.md").write_text(text, encoding="utf-8", newline="\n")
     print("wrote README.md")

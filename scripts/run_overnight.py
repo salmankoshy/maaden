@@ -18,16 +18,17 @@ FIG = RES / "figures"
 TAB = RES / "tables"
 FIG.mkdir(parents=True, exist_ok=True)
 BETA = None   # pass-through for the current pass; None = credit_passthrough_legacy (legacy keys, no suffix)
+CALIB = None  # price calibration for the current pass: None = monthly (base); 'annual' = 12-month changes (decisions 65)
 SUFFIX = ""   # appended to item names for non-legacy beta passes, e.g. "__beta0.50"
 
 
 def save(name, data):
-    save_item(name + SUFFIX, {**data, "passthrough_beta": BETA_USED})
+    save_item(name + SUFFIX, {**data, "passthrough_beta": BETA_USED, **({"calibration": CALIB} if CALIB else {})})
 
 
 def ctx():
     a = Assumptions()
-    inp, model = credit.load_inputs(a), credit_mc.load_model(a, beta=BETA)
+    inp, model = credit.load_inputs(a), credit_mc.load_model(a, beta=BETA, calib=CALIB)
     grid = credit_mc._grid(a, "on_capex_low", "on_capex_high", "on_capex_step")
     return a, inp, model, grid
 
@@ -96,6 +97,8 @@ def q4_importance():
     ce = (a.num("on_is_ce_rho"), a.num("on_is_ce_max_iter"))
     rows = [importance.compare(c, inp, model, x, pilot, n, seed, z, *ce) for c in grid if c <= a.num("on_is_capex_high")]
     conforming = importance.compare(0.0, inp, model, alt, pilot, n, seed, z, *ce)
+    for r in rows + [conforming]:
+        importance.diagnose(r, a.num("on_is_min_ess"), a.num("zero_hit_bound_k"), z)
     meets = [r["capex"] for r in rows if r["crude"]["hi"] < a.num("on_opt_limit")]
     save("q4_importance", {"rows_x3": rows, "conforming_case_x5_capex0": conforming,
                                 "capex_points_with_crude_below_5pct_at_x3": meets})
@@ -321,7 +324,18 @@ def q10_disruption():
                         rows.append({"capex": float(c), "lambda": lam, "mean_months": m, "law": law, "haircut": h, "p": float(flags.mean()),
                                      **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean()),
                                      "p_ci": credit_mc.pair_ci(flags, z), "lost_per_year_ci": lost_ci})
-    save("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "citations": "inputs/disruption_events.csv (Tanker War 1981-88, Red Sea 2023-25, Hormuz 2026); events justify ranges, not a fitted frequency",
+    lam_h, hist = a.num("on_dis_lambda_history"), []
+    law_h = a.list("on_dis_laws")[0]
+    for m in (float(v) for v in a.list("on_dis_means")):
+        for h in (float(v) for v in a.list("on_dis_haircuts")):
+            lost = disruption.lost_ebitda(P, model, drawn, lam_h, m, law_h, h, T, mpy)
+            for c in grid:
+                flags = (credit.waterfall(E - lost, c, inp)["L"] > x).any(axis=1)
+                hist.append({"capex": float(c), "lambda": lam_h, "mean_months": m, "law": law_h, "haircut": h, "p": float(flags.mean()),
+                             **credit_mc.pair_diff_ci(flags, base[float(c)], z), "lost_per_year": float(lost.mean()),
+                             "p_ci": credit_mc.pair_ci(flags, z), "lost_per_year_ci": credit_mc.pair_ci_mean(lost.mean(axis=1), z)})
+    save("q10_disruption", {"threshold": x, "rows": rows, "event_counts": counts, "lambda_history": lam_h, "history_rows": hist,
+                            "history_note": "Outage rate the cited history supports (on_dis_lambda_history: 3 events in 45 years). The grid rows are stress scenarios.", "citations": "inputs/disruption_events.csv (Tanker War 1981-88, Red Sea 2023-25, Hormuz 2026); events justify ranges, not a fitted frequency",
                                  "basis": "Revenue lost at realized price, costs fixed. Grid is scenario, not a calibrated frequency."})
     table([flat_row(r) for r in rows], "q10_disruption.csv")
     op.disruption_figure(rows, inp["capex_guidance"], x, FIG / "q10_disruption.png")
@@ -383,6 +397,38 @@ def q11_rates():
     op.rates_figure(rows, inp["capex_guidance"], x, FIG / "q11_rates.png")
 
 
+def guidance_selection(a, w, cfgs, inp, roic, lag, x, zc, alpha, pts, delta_pts, fy25):
+    """Subset selection and KN on P(max L > x) at the guidance capex, where the policies differ (decisions 67). Antithetic pair
+    means are averaged in batches so the inputs are close to normal; configurations with identical breach flags on every path
+    are merged before selection. The indifference zone is delta_pts points, and its capex equivalent is the no-policy breach
+    slope at guidance, from a paired difference one Tier 2 grid step up."""
+    c = inp["capex_guidance"]
+    batch, n0, step = int(a.num("on_opt_sel_batch_pairs")), int(a.num("on_opt_sel_n0_batches")), int(a.num("on_opt_sel_step_batches"))
+    flags = [policy_sim.breach(optimize.run(w, cfg, c, inp, roic, lag), x) for cfg in cfgs]
+    groups = optimize.distinct(flags)
+    Y = np.column_stack([optimize.batch_means(optimize.pair_means(flags[g[0]].astype(float)), batch) for g in groups]) * pts
+    ss = optimize.subset(Y, alpha, n0, step, len(Y))
+    kn = optimize.kn(Y, alpha, delta_pts, n0)
+    rows = []
+    for i, cfg in enumerate(cfgs):
+        cost, _ = optimize.path_cost(w, cfg, c, inp, roic, lag)
+        rows.append({"config_id": i, "config": optimize.label(cfg), "p": credit_mc.pair_ci(flags[i], zc),
+                     "cost_sar_m_per_year": credit_mc.pair_ci_mean(cost, zc),
+                     "diff_vs_no_policy": credit_mc.pair_diff_ci(flags[i], flags[0], zc)})
+    cstep = a.num("credit_mc_capex_step")
+    up = policy_sim.breach(optimize.run(w, cfgs[0], c + cstep, inp, roic, lag), x)
+    slope = credit_mc.pair_diff_ci(up, flags[0], zc)
+    per_bn = slope["diff"] * pts / (cstep / 1000.0)
+    ids = lambda idx: [groups[j][0] for j in idx]
+    return {"capex": c, "batch_pairs": batch, "n_batches": len(Y), "n0_batches": n0, "delta_pts": delta_pts, "alpha": alpha,
+            "groups": groups, "rows": rows,
+            "subset_survivors": ids(ss["survivors"]), "subset_reps": ss["reps_used"],
+            "kn_survivors": ids(kn["survivors"]), "kn_best": groups[kn["best"]][0], "kn_best_config": optimize.label(cfgs[groups[kn["best"]][0]]),
+            "kn_reps": kn["reps_used"],
+            "delta_justification": {"no_policy_slope_pts_per_sar_bn": per_bn, "slope_step_sar_m": cstep, "slope_diff_ci": slope,
+                                    "delta_in_capex_sar_m": delta_pts / per_bn * 1000.0 if per_bn > 0 else None}}
+
+
 def q12_optimize():
     a, inp, model, _ = ctx()
     grid = policy_grid(a, inp)
@@ -437,6 +483,7 @@ def q12_optimize():
                                          "kn_survivors": feas[k_c["survivors"]].tolist(), "kn_reps": k_c["reps_used"], "kn_best": best, "kn_best_config": optimize.label(cfgs[best]),
                                          "kn_best_p": float(ps[best]), "kn_best_cost_pct": float(Y[:, best].mean())}
         selection.append(row)
+    sel_guid = guidance_selection(a, w, cfgs, inp, roic, lag, x, zc, alpha, pts, delta_pts, fy25)
     fresh, doubled = build(n, fresh_seed), build(2 * n, double_seed)
     tol, lo, hi = a.num("on_opt_tol"), a.num("on_capex_low"), a.num("on_capex_high")
     worlds = {"gbm": w, "ou": build(n, main_seed, "ou")}
@@ -479,7 +526,9 @@ def q12_optimize():
         attribution["all_volatile" if name == "none" else f"{name}_sigma_zero"] = credit_mc.pair_ci((credit.waterfall(E, lo, inp)["L"] > x).any(axis=1), zc)
     save("q12_optimize", {"rule": "s* = max capex with UCB95[p_hat(s)] <= p_max (plan section 4); feasibility in selection uses the same UCB",
                                "zero_capex_no_policy_large_sample": edge, "zero_capex_breach_by_volatility_source": attribution, "threshold": x, "limit": a.num("on_opt_limit"), "limits_shown": limits, "alpha": alpha, "delta_pts": delta_pts, "n_paths": n, "roic": roic,
-                               "configs": [{**c, "label": optimize.label(c)} for c in cfgs], "selection": selection, "frontier": front, "breach_at_zero_capex_fresh": p0_rows,
+                               "configs": [{**c, "label": optimize.label(c)} for c in cfgs], "selection": selection, "frontier": front,
+                               "selection_note": "selection (by capex) ranks UCB-feasible configs on cost. At low capex deferral configs coincide and hedges are free under zero drift, so it does not rank policies; use selection_guidance (decisions 67).",
+                               "selection_guidance": sel_guid, "breach_at_zero_capex_fresh": p0_rows,
                                "formula_source": "Kim and Nelson (2001) standard formulas; not checked against L15, which is not in the repo.",
                                "cost_note": "Hedge cost under zero-drift P is zero by construction, so hedging looks free apart from noise. No fees, margin or credit charge."})
     table([flat_row({k: v for k, v in r.items() if k != "validation"}) | ({"fresh_p": r["validation"]["fresh_stream"]["p"], "fresh_lo": r["validation"]["fresh_stream"]["lo"], "fresh_hi": r["validation"]["fresh_stream"]["hi"], "s_star_2n": r["validation"]["s_star_at_2n"]} if r["validation"] else {}) for r in front], "q12_frontier.csv")
@@ -542,8 +591,8 @@ BETA_USED = None
 
 
 def _set_pass(beta, legacy):
-    global BETA, SUFFIX, FIG, TAB, BETA_USED
-    BETA, BETA_USED = beta, beta
+    global BETA, SUFFIX, FIG, TAB, BETA_USED, CALIB
+    BETA, BETA_USED, CALIB = beta, beta, None
     SUFFIX = "" if beta == legacy else f"__beta{beta:.2f}"
     sub = "" if not SUFFIX else f"beta_{beta:.2f}"
     FIG = (RES / "figures" / sub) if sub else RES / "figures"
@@ -556,9 +605,21 @@ FILING_ITEMS = {"q12_optimize"}  # item 7: Q12 frontier at the Note 46.1.3 per-s
 
 def _set_custom(beta, suffix):
     """A pass at a per-segment beta (list), saved under item + suffix, figures and tables in a subfolder."""
-    global BETA, SUFFIX, FIG, TAB, BETA_USED
-    BETA, BETA_USED, SUFFIX = list(beta), list(beta), suffix
+    global BETA, SUFFIX, FIG, TAB, BETA_USED, CALIB
+    BETA, BETA_USED, SUFFIX, CALIB = list(beta), list(beta), suffix, None
     FIG, TAB = RES / "figures" / suffix.strip("_"), RES / "tables" / suffix.strip("_")
+    FIG.mkdir(parents=True, exist_ok=True)
+
+
+CALIB_ITEMS = {"q12_optimize"}  # review fix: Q12 frontier and selection at the annual-scale calibration (decisions 65)
+
+
+def _set_calib(beta, calib):
+    """A pass at pass-through beta and price calibration calib, saved under item + __<calib>_beta<b>."""
+    global BETA, SUFFIX, FIG, TAB, BETA_USED, CALIB
+    BETA, BETA_USED, CALIB = beta, beta, calib
+    SUFFIX = f"__{calib}_beta{beta:.2f}"
+    FIG, TAB = RES / "figures" / SUFFIX.strip("_"), RES / "tables" / SUFFIX.strip("_")
     FIG.mkdir(parents=True, exist_ok=True)
 
 
@@ -585,6 +646,12 @@ def main():
         if name in FILING_ITEMS and (only is None or name in only):
             print(f"overnight {name} beta filing {[round(float(v), 3) for v in BETA]}", flush=True)
             fn()
+    for b in credit_mc.passthrough_values(a, "credit_passthrough_report"):
+        _set_calib(b, "annual")
+        for name, fn in ITEMS:
+            if name in CALIB_ITEMS and (only is None or name in only):
+                print(f"overnight {name} beta {b:.2f} calibration annual", flush=True)
+                fn()
     _set_pass(legacy, legacy)
 
 

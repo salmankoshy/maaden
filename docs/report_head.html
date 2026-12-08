@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' } };
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { --text: #1a1a1a; --muted: #555; --rule: #c8c8c8; --head-bg: #f2f2f2; --bg: #ffffff; --link: #1f4e8c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --text: #e6e6e6; --muted: #a8a8a8; --rule: #4a4a4a; --head-bg: #2a2a2a; --bg: #161616; --link: #8ab4f8; }
+}
+:root[data-theme="dark"] { --text: #e6e6e6; --muted: #a8a8a8; --rule: #4a4a4a; --head-bg: #2a2a2a; --bg: #161616; --link: #8ab4f8; }
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--text); font-family: "Charter", "Georgia", "Cambria", "Times New Roman", serif;
+  font-size: 11pt; line-height: 1.5; max-width: 46rem; margin: 2.5rem auto; padding: 0 16px; }
+a { color: var(--link); overflow-wrap: anywhere; }
+.title-block { text-align: center; margin-bottom: 2rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.2rem; }
+.title { font-size: 1.7em; line-height: 1.25; margin: 0 0 .4rem; }
+.subtitle { font-size: 1.15em; margin: 0 0 .5rem; color: var(--muted); }
+.byline { margin: 0; color: var(--muted); }
+h2 { font-size: 1.3em; margin-top: 2rem; border-bottom: 1px solid var(--rule); padding-bottom: .2rem; }
+h3 { font-size: 1.1em; margin-top: 1.5rem; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .9em; }
+th, td { border: 1px solid var(--rule); padding: .35rem .5rem; vertical-align: top; text-align: left; }
+th { background: var(--head-bg); }
+figure { margin: 1.5rem 0; text-align: center; }
+figure img, img { max-width: 100%; height: auto; }
+figcaption { font-size: .9em; color: var(--muted); margin-top: .4rem; }
+code { font-family: Consolas, "Courier New", monospace; font-size: .9em; }
+mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
+/* No fixed size: the print dialog's A4 or Letter is used; margins and a 6.3in-max text block fit both */
+@page { margin: 20mm 18mm; }
+@media print {
+  :root { --text: #000; --muted: #333; --rule: #999; --head-bg: #eee; --bg: #fff; --link: #000; }
+  body { max-width: none; margin: 0; padding: 0; font-size: 11pt; }
+  .table-wrap { overflow: visible; }
+  table, figure, img, mjx-container[display="true"] { break-inside: avoid; page-break-inside: avoid; }
+  tr, thead { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  a { text-decoration: none; }
+}
+</style>
+</head>

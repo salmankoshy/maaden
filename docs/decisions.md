@@ -72,7 +72,7 @@ See section 36. Cost = EBITDA forgone, ROIC x backlog lagged two years, with ROI
 
 ## 18. Antithetic CI method; multiplicity correction
 
-Antithetic pairs (Z, -Z): p-hat is the mean of pair means, CI from the sample std of pair means over n/2 pairs, normal approximation (95%). With zero hits the CI is replaced by the rule-of-three bound p < 3/n. No multiplicity correction in v0.1 (two thresholds, reported separately).
+Antithetic pairs (Z, -Z): p-hat is the mean of pair means, CI from the sample std of pair means over n/2 pairs, normal approximation (95%). With zero hits the CI is replaced by the rule-of-three bound; since section 55 it is 3/(n/2), over the independent pairs. No multiplicity correction in v0.1 (two thresholds, reported separately).
 
 ## 19. Data gaps
 
@@ -151,7 +151,7 @@ The K-S p-values in `credit.json` use estimated parameters and are too high, so 
 
 **Verdict: defensible as a simple baseline, not as the final word on levels.**
 
-- Unit root: ADF does not reject for any of the three, and bias correction takes phi to about 1 or above. These data give no evidence for mean reversion, so a random walk is not contradicted. ADF has low power in 16 years of data, so this does not prove there is no mean reversion either. If the raw half-lives of 38-39 months for aluminium and DAP were right, a five-year GBM would be too wide.
+- Unit root (nominal prices): ADF does not reject for any of the three, and bias correction takes phi to about 1 or above. These data give no evidence for mean reversion, so a random walk is not contradicted. ADF has low power in 16 years of data, so this does not prove there is no mean reversion either. If the raw half-lives of 38-39 months for aluminium and DAP were right, a five-year GBM would be too wide. On CPI-deflated prices ADF does reject for aluminium (p = 0.006, entry below); that is the real-price result the OU model uses.
 - Normality: acceptable for aluminium and gold. Rejected for DAP, which has fat tails, and DAP is the largest EBITDA driver. GBM understates DAP's extreme monthly moves.
 - Independence: rejected in spirit. Positive return autocorrelation and variance ratios above 1 mean sqrt(12) understates 12-month volatility by 14-26% in sigma terms. Part of this is expected because Pink Sheet prices are monthly averages, which builds in autocorrelation. Tier 2 sigmas are more likely too low than too high on this count.
 
@@ -246,9 +246,9 @@ Weak identification: the fit gives phi = 0.995, half-life about 11 years, and th
 - Reps are antithetic pair means, which are iid. KN uses Bonferroni-style constants and tolerates CRN. Subset is the standard pairwise rule; adding 10 reps a stage repeats the look, so its alpha is nominal. Formulas are standard Kim-Nelson (2001), since L15 is not in the repo.
 - Feasible = sample P(max L > 3.0) <= limit. Selection is shown at each capex on the grid. With zero-capex breach near 5%, the 5% limit is close to infeasible, so frontiers at 10, 25 and 50% are shown as sensitivity only.
 - Frontier rule (owner decision, 2026-11-05, plan section 4): s* = max flat capex with UCB95[p_hat(s)] <= p_max, so the answer does not flip with the seed when the true p sits on the limit. Selection feasibility uses the same UCB. Limits: 5% (the constraint) and 10% for comparison.
-- No-policy edge: at zero capex the true breach probability is about 5%. Two independent 1,000,000-path runs at a constant rate give 5.06% and 5.05%, and Q4 importance sampling gives 5.08%. Both are above the 5% limit, so with no policy the 5% frontier is infeasible even at zero capex; the UCB rule reports this as None. An earlier point-estimate rule gave 21 to 64 SAR m on 100,000-path streams that happened to land low; that version is superseded.
+- No-policy edge: at zero capex the true breach probability is about 5%. Two independent 1,000,000-path runs at a constant rate give 5.04% and 5.06% (`overnight.q12_optimize.zero_capex_no_policy_large_sample`), and Q4 importance sampling gives 5.08%. Both are above the 5% limit, so with no policy the 5% frontier is infeasible even at zero capex; the UCB rule reports this as None. An earlier point-estimate rule gave 21 to 64 SAR m on 100,000-path streams that happened to land low; that version is superseded.
 - Why zero capex already breaches about 5% of the time (model-risk caveat): costs are held fixed, so a price fall passes in full to EBITDA, and the leverage ratio's denominator falls faster than revenue. DAP has the highest volatility of the three and drives the result: at zero capex (100,000 paths, constant rate) breach is 4.97% with all three volatile, 0.00% with DAP sigma set to zero, 1.09% with aluminium sigma zero and 2.92% with gold sigma zero (`zero_capex_breach_by_volatility_source`). Under Vasicek rates the 1M-path runs give 5.00% [4.96, 5.04] and 5.03% [4.98, 5.07], so there the UCB is also above 5%. A model with variable costs, mean-reverting prices (Q5 OU gives under 1%) or management response would give a lower number. So the infeasibility is partly a property of this model, not only of the balance sheet.
-- Selection reading: most KN and subset picks at the 18-config level are ties inside the 1-point delta. A config with a small cost variance and an expected cost near zero stops at the first stage, so "hedge 75%" being picked means hedging is modeled as free and is not evidence that 75% is optimal.
+- Selection reading (superseded by section 67): most KN and subset picks at the 18-config level are ties inside the 1-point delta. A config with a small cost variance and an expected cost near zero stops at the first stage, so "hedge 75%" being picked means hedging is modeled as free and is not evidence that 75% is optimal.
 - Frontier s* by SAA: bisect flat capex on fixed draws. Deferral can break pathwise monotonicity in capex, so s* assumes it; the n-doubling check and fresh stream test the result. Fresh stream and doubled n use different seeds from the search.
 
 ## 40. Variance-reduction summary (Q13)
@@ -431,3 +431,32 @@ Read the case as a lower bound on phosphate exposure (decisions 58), not as a ca
 ## 64. Hand-written final report beside the generated one (Dec 7 run)
 
 `scripts/build_final_docs.py` used to overwrite `docs/final_report.md` on every rebuild. It now writes `docs/final_report_generated.md`, which keeps every number next to its `credit.json` key and is still checked by the tests. `docs/final_report.md` is the submitted report, written from `docs/draft_report_submit.md` in the course structure, and every number in it is copied from the generated file or read from `credit.json`. Plain reason: a rebuild must never erase the owner's prose, and the keyed file is the audit trail for the prose one.
+
+## 65. Annual-scale calibration beside the monthly base (review fix)
+
+The base estimates sigma and correlation from monthly log returns and applies them to annual steps. The project's own diagnostics (section 25) show 12-month variance ratios of 1.3 to 1.9, and the 12-month backtest bands cover less often than 90% (section 33). Monthly co-movement also understates annual co-movement: aluminium and DAP move almost independently month to month but together over a year.
+
+Change: `credit_mc.calibration_estimates` reports both scales with 95% intervals. Monthly sigma uses a chi-square interval on n - 1 returns and monthly correlation a Fisher-z interval on n. The annual scale uses overlapping 12-month log changes (`calib_annual_horizon_months`) for the point estimates. Overlapping changes are not independent, so their intervals use the number of non-overlapping 12-month windows, 16 here, as the sample size. A calendar-year-average correlation is stored as a cross-check. `load_model(calib=...)` switches to the annual sigma, the annual correlation, or both. Every Tier 2 block, the named capex cases and the Q12 frontier and selection (`overnight.q12_optimize__annual_beta*`) are rerun on the same draws.
+
+Monthly stays the base: it uses every observation, and the annual estimates rest on 16 independent years, so their intervals are wide. The annual case is reported beside the base in the main tables. The frontier is read as the range between the two, and the base is stated to understate joint downside risk. Plain reason: the model steps annually, so the annual estimate is the relevant one, but it is too noisy to be the only one.
+
+## 66. New-capex EBITDA sensitivity (review fix)
+
+The base gives capex no EBITDA inside the horizon (section 11). The sensitivity `passthrough.sensitivity.capex_return` lets each year's capex earn `capex_return_roic` (10%, the middle of the deferral ROIC grid) from `capex_return_lag_years` (2) after it is spent. Constant capex c then adds 0.1c in 2028, 0.2c in 2029 and 0.3c in 2030. It is applied to the EBITDA paths before the waterfall, on the same draws. It does not double-count Phosphate 3: the ramp switch is a separate case, and this one is a generic return on all capex. Plain reason: capex that earns nothing biases leverage up, and a reader needs to know whether the headline depends on it.
+
+## 67. Policy selection at guidance capex (review fix; replaces the zero-capex reading in section 39)
+
+At zero capex the deferral rules have nothing to defer, so configurations that differ only in deferral are the same policy. Under zero drift the collar is free, so the cost ranking among feasible configurations only reflects noise. The old zero-capex result, KN "keeps three 75% collar configurations", was an artifact and is withdrawn.
+
+Change: `selection_guidance` in every Q12 pass runs subset selection and KN on P(max L > 3.0x) at the guidance capex, where the policies differ by up to 10 or more points. Configurations with identical breach flags on every path are merged first (`optimize.distinct`). Antithetic pair means are averaged in batches of `on_opt_sel_batch_pairs` (100), so the inputs to KN and subset selection are close to normal; KN assumes normal outputs, and a single pair mean takes only the values 0, 0.5 and 1. KN's variance estimates use the first `on_opt_sel_n0_batches` batches. Common random numbers are allowed, because KN works on variances of differences. The cost of each configuration is reported beside it, not used for selection.
+
+Indifference zone: 1 point of breach probability (`on_opt_delta_pts`). At guidance, the no-policy breach curve rises by several points per SAR 1bn of annual capex (`delta_justification`), so 1 point is worth about SAR 0.2bn a year of capex. That is less than the precision of any capex plan, so a lender would not prefer one policy over another for a smaller difference.
+
+## 68. Importance sampling diagnostics (review fix)
+
+Every Q4 row now carries `is_reliable`. An IS estimate is reliable only if its effective sample size is at least `on_is_min_ess` (1,000) and its mean likelihood-ratio weight, whose expectation is 1, lies within 1.96 standard errors of 1. Crude estimates with no hits get the iid rule-of-three bound 3/n. At pass-through 0.5 the multi-level cross-entropy shift is large, the weights collapse onto a few paths, and the estimate fails both checks. There the report relies on the crude bound, not on IS. Plain reason: an IS estimate with a dozen effective paths and an interval a few percent wide is false precision.
+
+## 69. Outage rate supported by the cited history (review fix)
+
+`on_dis_lambda_history` = 0.0667 a year: three distinct Gulf or Red Sea shipping events in `inputs/disruption_events.csv` (Tanker War 1981, Red Sea 2023, Hormuz 2026) over the 45 years 1981 to 2026. The Ma'aden Hormuz row is the same event, so it is not counted twice. Q10 adds `history_rows` at this rate for every mean duration and haircut. The grid rows, up to 0.5 a year, are relabelled as stress scenarios in the report and on the slide. Three events cannot pin the rate down, so this is the base outage case, not a calibration.
+

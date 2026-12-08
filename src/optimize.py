@@ -127,3 +127,25 @@ def label(cfg):
 
 def ci(flags, z):
     return credit_mc.pair_ci(flags, z)
+
+
+def distinct(flag_list):
+    """Group configurations whose per-path outputs are identical (for example, deferral rules at a capex they never
+    trigger at). Returns a list of index groups in first-appearance order; selection runs on one member per group."""
+    groups, seen = [], {}
+    for i, f in enumerate(flag_list):
+        k = np.asarray(f).tobytes()
+        if k in seen:
+            groups[seen[k]].append(i)
+        else:
+            seen[k] = len(groups)
+            groups.append([i])
+    return groups
+
+
+def batch_means(v, size):
+    """Means of consecutive batches of `size` values (the tail that does not fill a batch is dropped). Batching makes
+    Bernoulli pair means close to normal, which KN and subset selection assume."""
+    v = np.asarray(v, dtype=float)
+    m = len(v) // size
+    return v[: m * size].reshape(m, size).mean(axis=1)

@@ -4,7 +4,7 @@ These steps rebuild every result, table, figure, the Excel model and the slide d
 
 ## 1. Get the code and a Python environment
 
-Python 3.11 or newer is needed (the results were produced with Python 3.13.2).
+Python 3.11 or newer is needed (the results were produced with Python 3.13.2). If plain `python` is older (check with `python --version`), create the environment with a newer one, for example `py -3.13 -m venv .venv` on Windows.
 
 ```
 git clone https://github.com/salmankoshy/maaden.git
@@ -20,7 +20,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
-All tests should pass in one to two minutes. Tests write to a temporary folder, not to `results/`.
+All tests should pass in about four minutes. Tests write to a temporary folder, not to `results/`.
 
 ## 3. Rebuild the results
 
@@ -56,7 +56,7 @@ These read `results/credit.json` and `inputs/assumptions.csv` and write `README.
 |---|---|
 | `inputs/assumptions.csv` | Every input, with source, page and retrieval date |
 | `inputs/*.csv` | Committed data snapshots (Pink Sheet prices, CPI, SOFR, disruption events) |
-| `source/` | The Ma'aden filings the inputs were read from |
+| `source/README.md` | Public download link, retrieval date and SHA-256 for each filing the inputs were read from; the PDFs themselves are not committed |
 | `src/` | Model code (no financial numbers are typed in the code) |
 | `scripts/` | Entry points (`run_all.py`) and document builders |
 | `results/credit.json` | Every published number |

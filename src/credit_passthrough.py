@@ -33,26 +33,30 @@ def ci(flags, z):
     return r
 
 
-def breach_grid(E, inp, capex_grid, x, z):
+def _e(E, c, ebitda_add):
+    return E if ebitda_add is None else E + ebitda_add(c)
+
+
+def breach_grid(E, inp, capex_grid, x, z, ebitda_add=None):
     rows = []
     for c in capex_grid:
-        L = credit.waterfall(E, c, inp)["L"]
+        L = credit.waterfall(_e(E, c, ebitda_add), c, inp)["L"]
         rows.append({"capex": float(c), **ci((L > x).any(axis=1), z)})
     return rows
 
 
-def block(E, inp, model, limits, breakevens):
+def block(E, inp, model, limits, breakevens, ebitda_add=None):
     """Full result set at one beta: zero-capex breach, breach vs capex at both thresholds, frontier, headline,
-    funding gap at zero capex, EBITDA spread."""
+    funding gap at zero capex, EBITDA spread. ebitda_add: optional capex -> EBITDA added per year (decisions 66)."""
     z = model["z"]
-    grids = {k: breach_grid(E, inp, model["capex_grid"], x, z) for k, x in inp["thresholds"].items()}
-    w0 = credit.waterfall(E, 0.0, inp)
+    grids = {k: breach_grid(E, inp, model["capex_grid"], x, z, ebitda_add) for k, x in inp["thresholds"].items()}
+    w0 = credit.waterfall(_e(E, 0.0, ebitda_add), 0.0, inp)
     return {
         "zero_capex": {k: ci((w0["L"] > x).any(axis=1), z) for k, x in inp["thresholds"].items()},
         "funding_gap_zero_capex": ci(credit.funding_gap(w0["D"], inp)["gap"], z),
         "capex_grid": grids,
         "frontier": {k: {str(lim): frontier_from_grid(grids[k], lim) for lim in limits} for k in inp["thresholds"]},
-        "headline": credit_mc.headline(E, inp, model, breakevens),
+        "headline": credit_mc.headline(E, inp, model, breakevens, ebitda_add),
         "ebitda_2030_p5_p50_p95": np.percentile(E[:, -1], model["ebitda_pct"]).tolist(),
         "ebitda_2030_p5_p50_p95_ci": [v[-1] for v in credit_mc.ebitda_pct_ci(E, model).values()],
         "share_paths_ebitda_nonpositive": ci((E <= 0).any(axis=1), z),
@@ -95,14 +99,17 @@ def ramp_section(a, inp, report, limits, breakevens, f_beta, paths):
                                           "L_guidance_on": credit.waterfall(e_on, inp["capex_guidance"], inp)["L"].tolist()}}
 
 
-def named_rows(E, inp, cases, z):
+def named_rows(E, inp, cases, z, ebitda_add=None):
     """Breach at each named capex case on one set of EBITDA paths: any year above each threshold, and 2030 above the
-    high one. Pair-mean CIs; zero hits get the rule-of-three bound."""
+    high one, plus the share of paths whose cumulative deficit exceeds the committed funding stock (funding gap).
+    Pair-mean CIs; zero hits get the rule-of-three bound."""
     out = {}
     for name, c in cases.items():
-        L = credit.waterfall(E, c["capex"], inp)["L"]
+        w = credit.waterfall(_e(E, c["capex"], ebitda_add), c["capex"], inp)
+        L = w["L"]
         out[name] = {"capex": c["capex"], **{f"any_year_{k}": ci((L > x).any(axis=1), z) for k, x in inp["thresholds"].items()},
-                     "end_2030_high": ci(L[:, -1] > inp["thresholds"]["high"], z)}
+                     "end_2030_high": ci(L[:, -1] > inp["thresholds"]["high"], z),
+                     "funding_gap": ci(credit.funding_gap(w["D"], inp)["gap"], z)}
     return out
 
 
@@ -187,6 +194,12 @@ def results(inp, breakevens, a=None):
     paired = credit_mc.pair_diff_ci(flags0[hi_b], flags0[lo_b], base["z"])
 
     by_beta, gold_fixed, start_2026, severance = {}, {}, {}, {}
+    start_named, calib_blocks, calib_named, roic_blocks, roic_named = {}, {"annual": {}, "annual_corr": {}, "annual_vol": {}}, {}, {}, {}
+    cases = credit.named_capex_cases(a)
+    years_n = len(inp["years"])
+
+    def roic_add(c):
+        return credit_mc.capex_return(c, a, years_n)
     px = load_prices()
     p_2026 = np.array([float(px.loc[a.str("price_anchor_date"), c]) for c in credit_mc.COMMODITIES])
     inp_sev = credit.severance_fixed_inputs(inp, a)
@@ -197,8 +210,18 @@ def results(inp, breakevens, a=None):
         g = credit_mc.load_model(a, beta=[b, b, 1.0])
         gold_fixed[key(b)] = block(paths(g), inp, g, limits, breakevens)
         s = credit_mc.load_model(a, beta=b, p0=p_2026)
-        start_2026[key(b)] = block(paths(s), inp, s, limits, breakevens)
+        Es = paths(s)
+        start_2026[key(b)] = block(Es, inp, s, limits, breakevens)
+        start_named[key(b)] = named_rows(Es, inp, cases, s["z"])
         severance[key(b)] = block(E, inp_sev, m, limits, breakevens)
+        for cal in calib_blocks:
+            mc = credit_mc.load_model(a, beta=b, calib=cal)
+            Ec = paths(mc)
+            calib_blocks[cal][key(b)] = block(Ec, inp, mc, limits, breakevens)
+            if cal == "annual":
+                calib_named[key(b)] = named_rows(Ec, inp, cases, mc["z"])
+        roic_blocks[key(b)] = block(E, inp, m, limits, breakevens, roic_add)
+        roic_named[key(b)] = named_rows(E, inp, cases, m["z"], roic_add)
     # Per-segment pass-through implied by FY25 FS Note 46.1.3 (10% price move, costs held constant): filing / model slope.
     shock = a.num("commodity_sens_price_move")
     filing = np.array([a.num("commodity_sens_10pct", s) for s in credit_mc.COMMODITIES])
@@ -233,7 +256,19 @@ def results(inp, breakevens, a=None):
         "sensitivity": {
             "gold_beta_1": {"note": "aluminium and phosphate at beta, gold at 1.0 (gold costs do not move with gold)", "by_beta": gold_fixed},
             "start_prices_2026": {"note": "start from price_anchor_date prices; segment EBITDA moved by beta x revenue slope",
-                                  "p0": dict(zip(credit_mc.COMMODITIES, p_2026.tolist())), "by_beta": start_2026},
+                                  "p0": dict(zip(credit_mc.COMMODITIES, p_2026.tolist())),
+                                  "p0_fy25": dict(zip(credit_mc.COMMODITIES, base["p0_fy25"].tolist())),
+                                  "by_beta": start_2026, "named_capex": start_named},
+            "calibration": {"note": "Base = monthly sigma and correlation. 'annual' = sigma and correlation from overlapping 12-month log "
+                                    "changes; 'annual_corr' and 'annual_vol' change one of the two. Same pre-drawn shocks (decisions 65).",
+                            "estimates": credit_mc.calibration_estimates(a),
+                            "annual": {"by_beta": calib_blocks["annual"], "named_capex": calib_named},
+                            "annual_corr": {"by_beta": calib_blocks["annual_corr"]},
+                            "annual_vol": {"by_beta": calib_blocks["annual_vol"]}},
+            "capex_return": {"note": "New capex earns capex_return_roic from capex_return_lag_years after it is spent; same draws (decisions 66).",
+                             "roic": a.num("capex_return_roic"), "lag_years": int(a.num("capex_return_lag_years")),
+                             "added_ebitda_at_guidance": credit_mc.capex_return(inp["capex_guidance"], a, years_n).tolist(),
+                             "by_beta": roic_blocks, "named_capex": roic_named},
             "filing_note_46_1_3": filing_case,
             "h1_26_reanchor": h1,
             "severance_fixed": {"note": "severance fee as fixed annual charge at FY25 level; tau on income without it",
