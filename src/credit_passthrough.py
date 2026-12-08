@@ -64,6 +64,27 @@ def block(E, inp, model, limits, breakevens, ebitda_add=None):
     }
 
 
+def nested_check(Z_small, Z_big, inp, models, z):
+    """The grid draws are the first n_small/2 antithetic pairs of the larger run (same seed, NumPy fills in order), so
+    the two estimates are nested, not independent. Compare the first block with the rest of the large run, at zero
+    and guidance capex, paired-pair-mean normal intervals (decision 72)."""
+    h_s, h_b = len(Z_small) // 2, len(Z_big) // 2
+    out = {"nested": bool(np.array_equal(Z_small[:h_s], Z_big[:h_s])), "n_small": len(Z_small), "n_big": len(Z_big), "rows": []}
+    x = inp["thresholds"]["high"]
+    for name, m in models.items():
+        E = credit_mc.group_ebitda(credit_mc.simulate_prices(Z_big, m), m)
+        for cap in (0.0, inp["capex_guidance"]):
+            f = (credit.waterfall(E, cap, inp)["L"] > x).any(axis=1).astype(float)
+            pm = (f[:h_b] + f[h_b:]) / 2
+            first, rest = pm[:h_s], pm[h_s:]
+            se = float(np.sqrt(first.var(ddof=1) / len(first) + rest.var(ddof=1) / len(rest)))
+            d = float(first.mean() - rest.mean())
+            out["rows"].append({"case": name, "capex": float(cap), "p_small": float(first.mean()), "p_rest": float(rest.mean()),
+                                "p_big": float(pm.mean()), "diff": d, "se": se, "lo": d - z * se, "hi": d + z * se,
+                                "z": d / se if se > 0 else 0.0})
+    return out
+
+
 def any_breach(E, capex, inp, x):
     return (credit.waterfall(E, capex, inp)["L"] > x).any(axis=1)
 
@@ -257,6 +278,7 @@ def results(inp, breakevens, a=None):
     n_big = int(a.num("on_opt_n_paths"))
     Z_big = credit_mc.make_draws_for(inp, base, n_paths=n_big)
     filing_case["block_100k"] = {"n_paths": n_big, **block(credit_mc.group_ebitda(credit_mc.simulate_prices(Z_big, fm), fm), inp, fm, limits, breakevens)}
+    nested = nested_check(Z, Z_big, inp, {**{key(b): credit_mc.load_model(a, beta=b) for b in report}, "filing": fm}, base["z"])
     del Z_big
     ramp = ramp_section(a, inp, report, limits, breakevens, f_beta, paths)
     named = named_capex_section(a, inp, report, f_beta, paths)
@@ -266,6 +288,7 @@ def results(inp, breakevens, a=None):
         "grid": grid, "report": report, "limits": limits, "threshold_high": x_hi, "n_paths": base["n_paths"], "seed": base["seed"],
         "surface_high": surface,
         "zero_capex_paired_diff_high": {"beta_hi": hi_b, "beta_lo": lo_b, **paired},
+        "grid_vs_100k": nested,
         "by_beta": by_beta,
         "p3_ramp": ramp,
         "sensitivity": {

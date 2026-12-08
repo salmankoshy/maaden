@@ -372,3 +372,5 @@ joint_outage_haircut,0.5,,,ANALYST,,2026-12-07,,"Outage rows of the section 6.4 
 sens_seg_ebitda_floor,0,SAR m,,ANALYST,,2026-12-07,,"Curtailment proxy: each segment's EBITDA floored here in the floor sensitivity, not the base (decisions 71)"
 sens_fit_start_alt,2000-01-01,date,,ANALYST,,2026-12-07,,"Alternative GBM fit-window start for the fit-window sensitivity (decisions 71)"
 sens_threshold_sweep,"1.5,2.0,2.5,3.0,3.5,4.0",x,,ANALYST,,2026-12-07,,"Leverage thresholds for the threshold sweep of the 5% frontier (decisions 71)"
+on_dis_history_events,3,events,,ANALYST,,2026-12-07,,"Distinct long Gulf or Red Sea shipping disruptions in inputs/disruption_events.csv (tanker war 1981, Red Sea 2023, Hormuz 2026); numerator of on_dis_lambda_history"
+on_dis_history_years,45,years,,ANALYST,,2026-12-07,,"Exposure window 1981-2026 for on_dis_history_events; denominator of on_dis_lambda_history"

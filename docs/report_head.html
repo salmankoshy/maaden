@@ -39,7 +39,8 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
   :root { --text: #000; --muted: #333; --rule: #999; --head-bg: #eee; --bg: #fff; --link: #000; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; }
   .table-wrap { overflow: visible; }
-  table, figure, img, mjx-container[display="true"] { break-inside: avoid; page-break-inside: avoid; }
+  figure, img, mjx-container[display="true"] { break-inside: avoid; page-break-inside: avoid; }
+  /* tables may split across pages (header row repeats), so a long table no longer pushes a half-empty page */
   tr, thead { break-inside: avoid; page-break-inside: avoid; }
   thead { display: table-header-group; }
   h1, h2, h3 { break-after: avoid; page-break-after: avoid; }

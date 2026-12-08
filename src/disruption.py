@@ -58,3 +58,12 @@ def lost_ebitda(P, model, drawn, lam, mean, law, haircut, n_years, months_per_ye
         months = months_by_year(arrival_years(d["gaps"], lam), durations_months(d["u"], mean, law), n_years, months_per_year)
         out += haircut * (months / months_per_year) * model["rev_sens"][i] * P[:, :, i]
     return out
+
+
+def poisson_rate_ci(events, years, ci_level):
+    """Exact (Garwood) interval for a Poisson rate from `events` in `years`: chi-square quantiles on 2k and 2k + 2."""
+    from scipy.stats import chi2
+    alpha = 1 - ci_level
+    lo = chi2.ppf(alpha / 2, 2 * events) / (2 * years) if events > 0 else 0.0
+    hi = chi2.ppf(1 - alpha / 2, 2 * events + 2) / (2 * years)
+    return {"events": events, "years": years, "rate": events / years, "lo": float(lo), "hi": float(hi), "method": "Garwood exact"}

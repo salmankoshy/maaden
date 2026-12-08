@@ -299,3 +299,21 @@ Left as they are:
 | B4 (the rest) | 2010-start backtest coverage and a longer backtest horizon. | Not requested in either fix list. A 36-month backtest needs a new overnight run. |
 
 `source/README.md` now gives Ma'aden's investor-relations link for the H1 2026 interim financial statements (`fr-maaden-q2-2026-en.pdf`), and the IR page and Q2 2026 earnings presentation beside the Argaam link for the Q2 release. The downloaded file has not been hashed against the recorded SHA-256 yet.
+
+## Review fixes, round 3 (external read)
+
+Verified on 2026-12-07: `pytest` 236 passed; `run_all.py` regenerated results/credit.json; PDF rebuilt at 22 pages (was 21; the extra page comes from table captions and the new text).
+
+| Item | Status | Where / note |
+|---|---|---|
+| A1 pilot 12,576 vs 10,000 paths; realized half-width | Done | Section 5 sample-size bullet: the pilot asked for 12,576 (range 8,776 to 19,528), the grid runs 10,000. Accuracy at guidance capex: 56.57% +/- 0.51 points (beta 1.0) and 52.70% +/- 0.43 (0.75), "with approximately 95% confidence". |
+| A2 Note 46.1.3 42.79% vs 42.11% | Done | Cause: no model difference. The 100k check shares seed 42, so its first 5,000 pairs are the grid sample (nested, not independent). `credit_passthrough.nested_check` compares the first block with the other 45,000 pairs: filing +0.76 points (+0.23 to +1.28), z 2.84; report betas agree within z of 0.5 (`passthrough.grid_vs_100k`). Q12 frontier runs differ for a separate reason (own stream, Vasicek rates, bisection). Section 6.1 paragraph "Grid runs and frontier runs"; decision 72; tests/test_round3.py. |
+| A3 SAA fresh-stream UCB 5.05% | Done | Stated in the SAA validation with the implication: the Note 46.1.3 frontier sits on the limit, so a new stream can put its bound just above 5%; read it as "at about the limit", not safely inside it. |
+| A4 selection ranks on breach only | Done | Section 6.4: hedges close to free under zero drift, so cost is not ranked. |
+| A5 "bounded half hour" sentence | Done | Deleted. |
+| A6 section 8 packages | Done | Vectorized waterfall, SciPy quantiles and brentq for the collar strike, own bisection, statsmodels HAC/ADF/Lilliefors. |
+| A7 macOS and Linux commands | Done | Appendix B and HOW_TO_RUN.md (clone, venv, pytest, run_all, --full, builders, PDF rebuild). |
+| B1 section 9(c) vs submitted draft | Done | 9(c) now quotes the draft's claim (SE cut 4.5x at 0.75, 2.4x at 1.0): 1.0 holds (2.37x); 0.75 has ESS 287 and is not relied on. Zero-capex selection story moved from 6.4 to section 9 as one sentence. |
+| B2 passive voice | Done | Both sentences reworded. |
+| B3 section 12 rows | Partly | Added GBM physical basis (L11 s24) and outage input modeling without data (L12 s14, 17). Regression sensitivity (L13 s18) not added: the report does not run a regression sensitivity. |
+| C captions, page breaks, Poisson interval | Done | Tables 1 to 11 and Figure 1 numbered and captioned. Tables may now split across pages with the header row repeating; the lowest-filled page is 67% (page 8, before Figure 1, which is kept whole). Outage rate 0.067 a year (0.014 to 0.195, Garwood exact) in sections 4 and 6.4, `outage_rate_history` in credit.json. |

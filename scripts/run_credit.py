@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src import credit, credit_analysis, credit_mc, credit_passthrough, credit_xlsx, joint_ci, passthrough, plots  # noqa: E402
+from src import credit, credit_analysis, credit_mc, credit_passthrough, credit_xlsx, disruption, joint_ci, passthrough, plots  # noqa: E402
 from src.inputs import Assumptions  # noqa: E402
 from src.report_utils import clean, git_hash, load_items, out_root, set_out_dir_from_argv, zero_hit_bounds  # noqa: E402
 
@@ -64,6 +64,7 @@ def build():
         "overnight": zero_hit_bounds(load_items(), a.num("zero_hit_bound_k")),
     }
     out["joint_confidence"] = joint_ci.results(out, a)
+    out["outage_rate_history"] = disruption.poisson_rate_ci(int(a.num("on_dis_history_events")), a.num("on_dis_history_years"), a.num("ci_level"))
     return out
 
 

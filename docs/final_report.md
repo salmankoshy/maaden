@@ -36,7 +36,7 @@ All financial inputs come from Ma'aden's public filings, recorded with source an
 
 Key balance-sheet facts used throughout: 70.4% of debt principal is floating rate, because the sukuk and the SIDF loans are fixed and no interest-rate swaps were held at year end. 47.1% of drawn debt is in US dollars. Liquidity (cash, time deposits and undrawn facilities) is SAR 25.3bn.
 
-Before writing the final results I checked the inputs that an independent audit had flagged against the PDFs, line by line (`docs/input_verification.md`). Every value matched. Two items needed a judgment rather than a correction. The sukuk row in Note 35.11 is labelled "(SAR)" but the issuance note says it is a USD 1.5bn issue, so I classify it as USD. The 2026 capex guidance is SAR 15,500m in the FY2025 release but "approximately USD 4.2 billion" (SAR 15,750m) in the Q1 2026 release; I kept 15,500 as the base marker and report 15,750 as a named case.
+Before the final results were written, the inputs that an independent audit had flagged were checked against the PDFs line by line (`docs/input_verification.md`). Every value matched. Two items needed a judgment rather than a correction. The sukuk row in Note 35.11 is labelled "(SAR)" but the issuance note says it is a USD 1.5bn issue, so I classify it as USD. The 2026 capex guidance is SAR 15,500m in the FY2025 release but "approximately USD 4.2 billion" (SAR 15,750m) in the Q1 2026 release; I kept 15,500 as the base marker and report 15,750 as a named case.
 
 Some inputs have no filing source. Each is labelled ASSUMPTION or ANALYST in `assumptions.csv` and has a reason in `docs/decisions.md`. The ones that move results are the 3.0x ceiling, the pass-through axis and the Phosphate 3 capacity and ramp.
 
@@ -54,7 +54,7 @@ where the revenue slope is FY2025 production times the realized price basis time
 
 **Policies.** (1) A zero-cost aluminium collar priced with Black-76, with the floor at 90% of the forward and the call strike solved so the premiums match, plus an arithmetic-average (Asian) version priced by Monte Carlo with the geometric-average closed form as a control variate. (2) Capex deferral, which defers part of next year's capex when leverage crosses a trigger. (3) Interest-rate swaps, with floating rates simulated by a Vasicek model fitted to SOFR. The riyal's dollar peg ties Saudi rates to US rates, so SOFR captures the common factor.
 
-**Export disruptions.** Compound Poisson outages with exponential durations (triangular as a check). One case uses the frequency the cited history supports: three long Gulf or Red Sea shipping disruptions in 45 years (the tanker war from 1981, the Red Sea attacks from 2023 and the 2026 Hormuz closure, listed in `inputs/disruption_events.csv`), 0.067 a year. A once-every-two-years case is kept as a stress scenario.
+**Export disruptions.** Compound Poisson outages with exponential durations (triangular as a check). One case uses the frequency the cited history supports: three long Gulf or Red Sea shipping disruptions in 45 years (the tanker war from 1981, the Red Sea attacks from 2023 and the 2026 Hormuz closure, listed in `inputs/disruption_events.csv`), 0.067 a year. Three events are a thin sample: the exact Poisson 95% interval for the rate is 0.014 to 0.195 a year, so the rate is known only to within a factor of about 14. A once-every-two-years case is kept as a stress scenario.
 
 **Selection and optimization.** The capex frontier is the largest constant capex whose 95% upper confidence bound on breach probability is at or below the limit (5% or 10%). It is found by sample average approximation on a capex grid and re-checked on a fresh random stream and at doubled sample size. Eighteen policy configurations are compared at guidance capex, where they differ, with subset selection and the Kim-Nelson fully sequential procedure on batch means of antithetic pairs, with a 1-percentage-point indifference zone (section 6.4).
 
@@ -64,7 +64,7 @@ where the revenue slope is FY2025 production times the realized price basis time
 
 - **Common random numbers.** One pre-drawn array of standard normals is used for every capex level, policy, pass-through value and sensitivity, so comparisons are paired and their confidence intervals are tight.
 - **Antithetic variates.** Paths come in pairs $(Z, -Z)$. Only the $n/2$ pair means are independent, so every interval is computed on pair means. Proportions use a normal interval on pair means; quantiles use a bootstrap that resamples whole pairs; a zero-hit proportion gets the rule-of-three upper bound $3/(n/2)$.
-- **Sample sizes.** 10,000 paths for the capex grid and sensitivities, 100,000 for the frontier search and the filing-calibrated case, and two independent 1,000,000-path runs for the zero-capex edge case. A pilot of $n_0 = 100$ sized the runs with $n \ge z^2 \hat\sigma^2 / \varepsilon^2$: for a half-width of 0.5 points I need 12,576 antithetic paths against 38,044 independent ones (pilot range 8,776 to 19,528). The grid uses 10,000, so its realized half-width at guidance capex and $\beta$ = 1.0 is 0.51 points, just over the target; the frontier search uses 100,000.
+- **Sample sizes.** 10,000 paths for the capex grid and sensitivities, 100,000 for the frontier search and the filing-calibrated check, and two independent 1,000,000-path runs for the zero-capex edge case. A pilot of $n_0 = 100$ antithetic paths at guidance capex and $\beta$ = 1.0 sized the grid with $n \ge z^2 \hat\sigma^2 / \varepsilon^2$: for $\varepsilon$ = 0.5 points it asked for 12,576 antithetic paths against 38,044 independent ones. The pilot's own variance estimate is uncertain, and its range for the requirement is 8,776 to 19,528 paths; the grid uses 10,000, inside that range but below the point estimate. The realized accuracy at guidance capex is $\hat\alpha$ = 56.57% $\pm$ 0.51 points at $\beta$ = 1.0 and 52.70% $\pm$ 0.43 points at 0.75, each with approximately 95% confidence. So the 0.5-point target is met at 0.75 and missed by 0.01 points at 1.0. The frontier search, where precision matters most, uses 100,000 paths.
 - **Variance reduction, measured at equal $n$ ($\beta$ = 1.0).** Antithetic sampling helps at guidance capex (variance reduction factor 3.7 (3.6 to 3.8)) but barely in the zero-capex tail (1.06 (1.04 to 1.07)). Common random numbers reduce the variance of a SAR 500m capex comparison by a factor of 26.5 (26.1 to 26.9). The geometric control variate reduces Asian option pricing variance by a factor of 583 (578 to 588). Importance sampling reduces the variance of breach probabilities at 3.0x by a factor of 3.7 to 5.6 at $\beta$ = 1.0, depending on capex. It fails its diagnostics at $\beta$ = 0.5 and at low capex at 0.75, and those estimates are not used (section 9(c)).
 - **Validation.** A rolling-origin backtest refits the price models every month on 10-year windows and checks whether realized prices fall inside the simulated 12-month 5th to 95th percentile band. Each sample average approximation frontier is re-estimated on a fresh random stream and at doubled sample size (section 6.1). The whole pipeline reproduces byte-identical tables from a fresh clone.
 
@@ -84,12 +84,16 @@ where the revenue slope is FY2025 production times the realized price basis time
 
 ### 6.1 Pass-through matters more than any policy
 
+*Table 1. Probability that leverage exceeds 3.0x in any year to 2030, at zero and guidance capex, monthly and annual-scale calibration (10,000 paths).*
+
 | P(leverage exceeds 3.0x by 2030) (95% CI) | Zero capex, monthly (base) | Zero capex, annual-scale | Guidance 15.5bn, monthly (base) | Guidance 15.5bn, annual-scale |
 |---|---|---|---|---|
 | $\beta$ = 0.50 | 0.00% (0.00 to 0.06%) | 0.00% (0.00 to 0.06%) | 46.45% (46.06 to 46.84%) | 52.47% (52.11 to 52.83%) |
 | $\beta$ = 0.75 | 0.29% (0.18 to 0.40%) | 4.00% (3.62 to 4.38%) | 52.70% (52.27 to 53.13%) | 57.62% (57.11 to 58.13%) |
 | $\beta$ = 1.00 (costs fixed) | 5.22% (4.80 to 5.64%) | 17.69% (17.03 to 18.35%) | 56.57% (56.06 to 57.08%) | 60.98% (60.40 to 61.56%) |
 | Note 46.1.3 case | 0.00% (0.00 to 0.06%) | not run | 42.79% (42.30 to 43.28%) | not run |
+
+*Table 2. Largest constant capex meeting the 5% and 10% limits, no policy, monthly and annual-scale calibration (100,000 paths).*
 
 | Capex frontier, no policy, SAR bn a year (UCB to LCB) | 5% limit, monthly (base) | 5% limit, annual-scale | 5% frontier reported (range) | 10% limit, monthly (base) | 10% limit, annual-scale |
 |---|---|---|---|---|---|
@@ -98,11 +102,17 @@ where the revenue slope is FY2025 production times the realized price basis time
 | $\beta$ = 1.00 | none (LCB 0.1) | none | none | 2.7 to 2.8 | none |
 | Note 46.1.3 case | 9.9 to 10.0 | not run | 9.9 to 10.0 (monthly only) | 11.2 | not run |
 
-The breach table uses 10,000 paths and the frontier table 100,000. The frontier is the largest capex whose upper confidence bound meets the limit; the second number is the same search on the lower bound, which brackets the sampling uncertainty of the frontier. The annual-scale case was not run for the filing-calibrated case. "None" at $\beta$ = 1.0 with the monthly calibration is a knife-edge (next paragraph); with the annual-scale calibration it is not, because zero capex breaches 17.69%.
+The breach table uses 10,000 paths and the frontier table 100,000. The frontier is the largest capex whose upper confidence bound meets the limit; the second number is the same search on the lower bound, which brackets the sampling uncertainty of the frontier. The annual-scale case was not run for the filing-calibrated case.
+
+**Grid runs and frontier runs.** Two kinds of run are compared throughout. The grid runs (the breach tables, and the 500m-step grid frontiers in Tables 5 to 7) use 10,000 paths, seed 42 and a constant interest rate. The frontier search (Tables 2, 3 and 9) uses 100,000 paths on an independent random stream, Vasicek floating rates and bisection, so its frontiers are not rounded down to a 500m step and differ slightly from the grid's. The 100,000-path filing-case check in Table 5 is a third kind: it uses the grid's seed, so its first 5,000 antithetic pairs are exactly the grid's 10,000 paths. That is why the Note 46.1.3 guidance breach is 42.79% (42.30 to 43.28%) at 10,000 paths and 42.11% (41.95 to 42.27%) at 100,000. The intervals do not overlap, but the samples are nested, so overlap is the wrong test. Both numbers come from the same code and model; the right comparison is the first 5,000 pairs against the other 45,000, which gives +0.76 points (+0.23 to +1.28). The same comparison for the three base pass-through cases, at zero and guidance capex, is within 0.10 points every time, with no interval excluding zero. So the filing-case gap is sampling error in one block that happened to run high, about a 2.8-standard-error draw. The 100,000-path value is the one to use, and the 10,000-path grid numbers for the other cases agree with their 100,000-path versions.
+
+"None" at $\beta$ = 1.0 with the monthly calibration is a knife-edge (next paragraph); with the annual-scale calibration it is not, because zero capex breaches 17.69%.
 
 **Calibration.** The base estimates volatility and correlation from 201 monthly log returns (prices from January 2010 to October 2026). Annualized monthly volatility is 0.159 (0.145 to 0.176) for aluminium, 0.235 (0.214 to 0.261) for DAP and 0.123 (0.112 to 0.137) for gold, and the aluminium-DAP correlation is 0.09 (-0.05 to 0.22). The annual-scale case uses 190 overlapping 12-month log changes. Overlap means they carry about 16 non-overlapping years of information, so every annual-scale interval uses n = 16: volatility 0.193 (0.142 to 0.298) for aluminium, 0.272 (0.201 to 0.421) for DAP and 0.168 (0.124 to 0.260) for gold; correlation 0.67 (0.26 to 0.88) for aluminium-DAP, 0.26 (-0.28 to 0.67) for aluminium-gold and 0.12 (-0.40 to 0.58) for DAP-gold. Volatility intervals are chi-square and correlation intervals are Fisher z. The intervals are wide, but the annual-scale aluminium-DAP interval (0.26 to 0.88) lies entirely above the monthly one (-0.05 to 0.22), and calendar-year averages over 2010 to 2025 give 0.85. Over a year the two prices move together much more than month-to-month changes suggest, so a joint fall in both segments is more likely than the base assumes. **The monthly base therefore understates joint downside risk.** This is consistent with the backtest (section 6.5), whose 12-month bands under-cover. Splitting the change at $\beta$ = 0.75 on the 10,000-path grid: annual-scale correlation alone moves the 5% frontier from 4.5bn to 2.5 to 3.0bn, annual-scale volatility alone to 2.5bn, and both together to 0 to 0.5bn.
 
 **Sample average approximation validation.** Each frontier was re-estimated on a fresh stream of 100,000 paths and re-solved at 200,000 paths.
+
+*Table 3. Sample average approximation validation: breach at the frontier on a fresh stream, and the frontier at doubled sample size.*
 
 | No policy unless stated | $s^*$, 100,000 paths | Breach at $s^*$, fresh stream (95% CI) | $s^*$ at doubled n |
 |---|---|---|---|
@@ -112,15 +122,19 @@ The breach table uses 10,000 paths and the frontier table 100,000. The frontier 
 | $\beta$ = 1.00, 75% collar | 0.47bn | 4.79% (4.66 to 4.91%) | 0.49bn |
 | Note 46.1.3 case | 9.90bn | 4.92% (4.79 to 5.05%) | 9.90bn |
 
-The fresh-stream point estimates sit just below 5%, as they should at a frontier, and doubling n leaves every $s^*$ unchanged except the $\beta$ = 1.0 collar, which moves by 0.02bn.
+The fresh-stream point estimates sit just below 5%, as they should at a frontier, and doubling n leaves every $s^*$ unchanged except the $\beta$ = 1.0 collar, which moves by 0.02bn. In the Note 46.1.3 case, however, the fresh-stream upper bound is 5.05%, above the limit. The 9.90bn frontier was certified on the main stream, but a fresh stream does not certify it again at 95% confidence. That is what sits at a frontier: the true breach there is close to 5%, so a new stream's upper bound often lands just above the limit. The Note 46.1.3 frontier should therefore be read as about 9.9bn with a sampling margin of a few hundred million, not as a certified bound; a lender who wants the fresh-stream bound below 5% would take a slightly lower capex.
 
 At $\beta$ = 1.0, even zero capex sits on the 5% limit with the monthly calibration, and at the annual scale it is 17.69%. Two independent 1,000,000-path runs give 5.04% (4.99 to 5.08%) and 5.06% (5.02 to 5.10%). Pooled, that is 5.05% (5.02 to 5.08%): statistically above 5%, but by 0.05 points, which is not a practical difference. With Vasicek rates the pooled value is 5.02% (4.99 to 5.05%) and the interval includes 5%. So "none" at 1.0 means zero capex is on the limit, not that it is unsafe. It also depends on segment EBITDA being unfloored: with each segment's EBITDA floored at zero, zero-capex breach falls to 3.22% (2.88 to 3.56%) and the 5% grid frontier is 0.5 to 1.0bn (section 6.3). Setting DAP volatility to zero removes all of it (0.00%, upper bound 0.006%), so this is a statement about phosphate costs, not about Ma'aden's balance sheet. The paired difference in zero-capex breach between $\beta$ = 1.0 and 0.5 is +5.22 points (+4.80 to +5.64).
 
 ![Breach probability versus constant annual capex at three pass-through values](../results/figures/credit_passthrough.png)
 
+*Figure 1. Probability that leverage exceeds 3.0x in any year to 2030 against constant annual capex, at pass-through 0.5, 0.75 and 1.0, on the same 10,000 paths.*
+
 ### 6.2 Named capex cases
 
 Guidance capex is more than twice what Ma'aden actually spent. I report the breach probability at the capex levels a reader might have in mind, on the same draws.
+
+*Table 4. Breach probability at the named capex levels, Phosphate 3 ramp off.*
 
 | P(max L > 3.0x), ramp off (95% CI) | Capex, SAR bn a year | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 | Note 46.1.3 case |
 |---|---|---|---|---|---|
@@ -132,6 +146,8 @@ Guidance capex is more than twice what Ma'aden actually spent. I report the brea
 The H1 2026 run-rate simply doubles the half year, so it is a level, not a forecast. At guidance capex the funding need in some year exceeds available liquidity (cash, deposits and undrawn facilities) on 36.61% (36.00 to 37.22%) of paths at $\beta$ = 0.5, 42.93% (42.45 to 43.41%) at 0.75 and 46.54% (46.18 to 46.90%) at 1.0; at FY2025 actual capex it is at most 2.50% (2.20 to 2.80%).
 
 ### 6.3 Sensitivities beside the base
+
+*Table 5. Sensitivities beside the base, on the same draws (10,000-path grid unless stated).*
 
 | Case | Zero capex | Guidance capex | 5% frontier, grid (UCB to LCB) | 10% frontier, grid |
 |---|---|---|---|---|
@@ -163,6 +179,8 @@ The grid frontiers in this table use 10,000 paths on a 500m step, so they differ
 
 **Which inputs move the answer.** The 5% grid frontier at $\beta$ = 0.75 is 4.5bn in the base. Each change below is on the same draws, ranked by how far it moves that number:
 
+*Table 6. Input changes ranked by how far they move the 5% grid frontier at pass-through 0.75.*
+
 | Change from the base | 5% grid frontier, $\beta$ = 0.75 | Move |
 |---|---|---|
 | Annual-scale volatility and correlation | 0 to 0.5bn | -4.5bn |
@@ -183,6 +201,8 @@ Moves are measured on the UCB-based frontier, on a 500m grid, so a move of 0.5bn
 
 **Leverage threshold.** The 3.0x ceiling is a management target, not a covenant, so the answer is shown across thresholds on the base paths. The 2.5x row is the second threshold of section 5.
 
+*Table 7. Breach probability and 5% grid frontier across leverage thresholds.*
+
 | Threshold | Zero capex, $\beta$ = 0.75 | Guidance capex, $\beta$ = 0.75 | 5% grid frontier, $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 |
 |---|---|---|---|---|---|
 | 1.5x | 2.67% (2.36 to 2.98%) | 82.09% (81.43 to 82.75%) | 5.0 to 5.5bn | 1.0bn | none |
@@ -200,11 +220,13 @@ Guidance capex breaches every threshold up to 4.0x on more than a third of paths
 
 **Phosphate 3 ramp.** In the base, capex adds debt but no EBITDA. The ramp switch adds output from the new phosphate plant starting in 2027, the one sourced fact, at an assumed 1,500 thousand tonnes of capacity reaching 90% by 2030, earning the FY2025 phosphate EBITDA per tonne. On the same draws it cuts guidance-case breach by 11.48 points (10.88 to 12.08) at $\beta$ = 0.5, 6.85 points (6.28 to 7.42) at 0.75 and 4.21 points (3.79 to 4.63) at 1.0 and raises the frontier by about 0.5 to 1bn. At $\beta$ = 1.0 it slightly raises zero-capex breach, because more tonnes mean more exposure to the DAP price.
 
-**Note 46.1.3 case.** The company's own sensitivity note gives the profit effect of a 10% price move. Divided by 10% of FY2025 segment revenue it implies 0.92 for aluminium, 1.00 for gold and 0.17 for phosphate. I spent a bounded half hour looking for the phosphate basis. The phosphate figure is about 17% of segment revenue and matches no disclosed revenue, volume or receivables line, so the likeliest reading is that it covers only provisionally priced sales. I therefore read this case as a lower bound on phosphate exposure, not as evidence that costs absorb DAP moves, and it is not the base (decision 58).
+**Note 46.1.3 case.** The company's own sensitivity note gives the profit effect of a 10% price move. Divided by 10% of FY2025 segment revenue it implies 0.92 for aluminium, 1.00 for gold and 0.17 for phosphate. The phosphate figure is about 17% of segment revenue and matches no disclosed revenue, volume or receivables line, so the likeliest reading is that it covers only provisionally priced sales. I therefore read this case as a lower bound on phosphate exposure, not as evidence that costs absorb DAP moves, and it is not the base (decision 58).
 
 **H1 2026 re-anchor.** Starting from the 30 June 2026 interim balance sheet gives leverage of 1.38x on LTM EBITDA. It raises zero-capex breach but lowers guidance-case breach, because the first model step covers only the second half of 2026 and so spends half a year less capex.
 
 ### 6.4 Deferral works, collars and swaps barely move the needle
+
+*Table 8. Paired change in breach probability for each policy and outage case against no policy.*
 
 | Change in P(max L > 3.0x) against no policy, paired (95% CI) | $\beta$ = 0.50 | $\beta$ = 0.75 | $\beta$ = 1.00 |
 |---|---|---|---|
@@ -216,6 +238,8 @@ Guidance capex breaches every threshold up to 4.0x on more than a third of paths
 
 In the 100,000-path frontier search, the policies move the 5% frontier as follows (UCB rule, no policy first):
 
+*Table 9. 5% frontier by policy, monthly and annual-scale calibration (100,000 paths).*
+
 | 5% frontier, SAR bn a year (UCB to LCB) | $\beta$ = 0.50, monthly | $\beta$ = 0.50, annual-scale | $\beta$ = 0.75, monthly | $\beta$ = 0.75, annual-scale | $\beta$ = 1.00, monthly | Note 46.1.3 case |
 |---|---|---|---|---|---|---|
 | No policy | 9.2 to 9.3 | 6.8 to 6.9 | 4.9 to 5.1 | 0.9 to 1.0 | none (LCB 0.1) | 9.9 to 10.0 |
@@ -224,13 +248,11 @@ In the 100,000-path frontier search, the policies move the 5% frontier as follow
 
 At $\beta$ = 1.0 with the annual-scale calibration no policy reaches the 5% limit at any capex. The best policy adds at most about 2bn to the frontier, while moving pass-through from 1.0 to 0.5 adds about 9bn.
 
-**Ranking and selection at guidance capex.** I compared all 18 configurations at SAR 15.5bn a year, where deferral triggers on many paths and the policies produce different outcomes. Breach indicators are grouped into 500 batch means of 100 antithetic pairs each, so the batch means are close to normal and independent; subset selection used all 500 batches, and Kim-Nelson started from $n_0$ = 20 batches and, with gaps this large, finished at that first stage. The indifference zone is 1 point of breach probability. At $\beta$ = 0.75 one point equals about SAR 0.19bn a year of capex on the no-policy curve, less than half the grid step, so a smaller gap is not a difference a lender would act on (0.13bn at 0.5 and 0.27bn at 1.0). Subset selection keeps the 75% collar with 50% deferral above 2.0x, with and without the swap, at 0.75, 1.0 and in the filing case, and adds the 50% collar versions at 0.5. Kim-Nelson then picks one of that pair; the two differ by at most 0.04 points, well inside the indifference zone, so the swap makes no practical difference. Against no policy the collar with 50% deferral, without the swap, changes guidance-capex breach by -20.92 points (-21.14 to -20.70) at $\beta$ = 0.5, -10.83 (-11.03 to -10.62) at 0.75 and -6.17 (-6.34 to -6.01) at 1.0. Most of that is deferral: the collar alone gives -0.31, -0.30 and -0.42 points.
-
-An earlier version ran selection at zero capex and reported that Kim-Nelson kept three collar configurations. That result was degenerate: at zero capex leverage never reaches the deferral trigger, so the deferral configurations produce identical paths, and under zero drift the collar costs nothing. I removed it.
+**Ranking and selection at guidance capex.** I compared all 18 configurations at SAR 15.5bn a year, where deferral triggers on many paths and the policies produce different outcomes. Breach indicators are grouped into 500 batch means of 100 antithetic pairs each, so the batch means are close to normal and independent; subset selection used all 500 batches, and Kim-Nelson started from $n_0$ = 20 batches and, with gaps this large, finished at that first stage. The indifference zone is 1 point of breach probability. At $\beta$ = 0.75 one point equals about SAR 0.19bn a year of capex on the no-policy curve, less than half the grid step, so a smaller gap is not a difference a lender would act on (0.13bn at 0.5 and 0.27bn at 1.0). Subset selection keeps the 75% collar with 50% deferral above 2.0x, with and without the swap, at 0.75, 1.0 and in the filing case, and adds the 50% collar versions at 0.5. Kim-Nelson then picks one of that pair; the two differ by at most 0.04 points, well inside the indifference zone, so the swap makes no practical difference. Against no policy the collar with 50% deferral, without the swap, changes guidance-capex breach by -20.92 points (-21.14 to -20.70) at $\beta$ = 0.5, -10.83 (-11.03 to -10.62) at 0.75 and -6.17 (-6.34 to -6.01) at 1.0. Most of that is deferral: the collar alone gives -0.31, -0.30 and -0.42 points. Selection ranks on breach probability only. Under zero drift the zero-cost collar's expected payoff is close to nil (its mean cost in the simulation is within SAR 0.1m a year of zero), so hedges are close to free and cost is not ranked; deferral's cost, the EBITDA it gives up, is reported separately below.
 
 Deferral is not free. At 16bn and $\beta$ = 1.0 it gives up SAR 163m (161 to 165) of EBITDA a year and leaves a mean deferred backlog of SAR 12.6bn at 2030. Collars help little because they cover only aluminium, while DAP drives most of the downside. An arithmetic-average (Asian) collar, priced with the geometric control variate of section 5, does slightly worse than the standard collar: at guidance capex and $\beta$ = 1.0 it changes breach by -0.13 points (-0.24 to -0.02) against no hedge, 0.24 points (0.06 to 0.42) less protection than the standard collar, consistent with averaging damping the payoff when prices fall fast.
 
-**Outages.** At the frequency the cited history supports, a year-long outage that halves export volumes adds 5 to 10 points to breach at 16bn. That is material, more than any hedge. The once-every-two-years row is a stress scenario; history does not support that frequency. In the actual 2026 episode group EBITDA still rose because DAP prices rose, which the model's fixed-volume price paths do not capture.
+**Outages.** At the frequency the cited history supports, a year-long outage that halves export volumes adds 5 to 10 points to breach at 16bn. That is material, more than any hedge. The once-every-two-years row is a stress scenario; history does not support that frequency, since 0.5 a year is well above the upper end of the Poisson interval for the historical rate (0.014 to 0.195). In the actual 2026 episode group EBITDA still rose because DAP prices rose, which the model's fixed-volume price paths do not capture.
 
 ### 6.5 Model risk
 
@@ -257,7 +279,9 @@ The selection procedure of section 6.4 controls its own error rate across all 18
 
 ## 8. Software packages, alternatives and trade-offs
 
-The model is plain Python 3.13: NumPy for the simulation arrays, SciPy for distributions, root finding and statistical tests, pandas for inputs and tables, statsmodels for regressions, ADF tests and Newey-West errors, matplotlib for figures, openpyxl for the formula-live Excel model, python-pptx for the slide deck and pytest for 200-plus tests. Versions are pinned in `requirements.txt`. Random numbers come from NumPy's `default_rng`, which is the PCG64 generator, seeded with 42. `src/draws.py` draws half the standard normals and appends their negatives to form antithetic pairs, and every capex level, policy and sensitivity reuses that one array. Runs that need their own stream, such as the importance-sampling pilot, its main run and the crude comparison, use `default_rng([seed, k])` with a different k for each. NumPy passes the seed and k through its SeedSequence, so the streams do not overlap.
+The model is plain Python 3.13: NumPy for the simulation arrays, SciPy for distributions, root finding and statistical tests, pandas for inputs and tables, statsmodels for regressions, ADF tests and Newey-West errors, matplotlib for figures, openpyxl for the formula-live Excel model, python-pptx for the slide deck and pytest for 200-plus tests. Versions are pinned in `requirements.txt`. Random numbers come from NumPy's `default_rng`, which is the PCG64 generator, seeded with 42. `src/draws.py` draws half the standard normals and appends their negatives to form antithetic pairs, and every capex level, policy and sensitivity reuses that one array. Runs that need their own stream, such as the importance-sampling pilot, its main run and the crude comparison, use `default_rng([seed, k])` with a different k for each. NumPy passes the seed and k through its SeedSequence, so the streams do not overlap. NumPy holds the shocks as one array of paths by years by commodities. The waterfall steps through the five years, but each step is one vectorized operation over every path, so a capex level costs one pass over the array. SciPy supplies the normal and chi-square quantiles behind every interval, and `brentq`, a bracketing root finder, solves the zero-cost collar's call strike; the capex breakevens use the project's own bisection. statsmodels fits the regressions with Newey-West errors, runs the ADF unit-root tests, and runs the Lilliefors test, which corrects the Kolmogorov-Smirnov critical values for parameters estimated from the same data.
+
+*Table 10. Software and modeling choices, the alternatives and the reasons.*
 
 | Choice | Alternative | Why this one |
 |---|---|---|
@@ -278,9 +302,9 @@ The cost of this approach is speed of iteration. The full rerun with two 1,000,0
 
 **(b) A derived input that was wrong.** I first derived the floating share of debt as 82.6%, one minus the sukuk over total principal, on the reasoning that everything except the sukuk floats. A post-build review of Note 46.1.2 showed fixed-rate borrowings of SAR 9,643.64m, which include the SIDF loans as well as the sukuk, so the floating share is 70.4%. The model's +100bp cost is now SAR 228.85m a year. The inputs I spot-checked against the filings all matched. The lesson is that checking copied values does not catch an error in a derived quantity, because the derivation, not the copy, carried the mistake.
 
-**(c) Importance sampling that failed.** I used one-step cross-entropy importance sampling (a mean shift fitted on a 20,000-path pilot, then 200,000 paths) to tighten rare breach probabilities. Each estimate is checked on two diagnostics: the effective sample size, $(\sum w)^2 / \sum w^2$, must be at least 1,000, and the mean likelihood-ratio weight must be within its confidence interval of 1. At $\beta$ = 1.0 it works: at zero capex it gives 5.08% (5.04 to 5.12%) against crude 5.09% (4.99 to 5.18%), with an effective sample size of 5,243 and mean weight 1.001, a variance reduction of 5.6. At $\beta$ = 0.5 it fails. The pilot saw no breaches, so the shift was fitted to the most extreme paths that did not breach and points in no useful direction. The effective sample size is 11 and the mean weight is 0.03 instead of 1, so a handful of paths carry all the weight and the variance reduction factors it printed, up to 64,000, mean nothing. At $\beta$ = 0.75 and capex up to 2bn the effective sample size is 287 to 753, below the bar. An earlier draft said a multi-level version fixed the $\beta$ = 0.5 case. It did not, and I withdraw that claim. Where importance sampling fails, the report relies on crude Monte Carlo: at $\beta$ = 0.5 and zero capex no breach in 200,000 antithetic paths, so the rule-of-three bound over 100,000 pairs puts the probability below 0.003%. Every breach probability in the results tables is a crude estimate.
+**(c) Importance sampling that failed.** I used one-step cross-entropy importance sampling (a mean shift fitted on a 20,000-path pilot, then 200,000 paths) to tighten rare breach probabilities. Each estimate is checked on two diagnostics: the effective sample size, $(\sum w)^2 / \sum w^2$, must be at least 1,000, and the mean likelihood-ratio weight must be within its confidence interval of 1. At $\beta$ = 1.0 it works: at zero capex it gives 5.08% (5.04 to 5.12%) against crude 5.09% (4.99 to 5.18%), with an effective sample size of 5,243 and mean weight 1.001, a variance reduction of 5.6. At $\beta$ = 0.5 it fails. The pilot saw no breaches, so the shift was fitted to the most extreme paths that did not breach and points in no useful direction. The effective sample size is 11 and the mean weight is 0.03 instead of 1, so a handful of paths carry all the weight and the variance reduction factors it printed, up to 64,000, mean nothing. At $\beta$ = 0.75 and capex up to 2bn the effective sample size is 287 to 753, below the bar. The submitted draft reported that importance sampling cut the standard error of the zero-capex breach probability by 4.5 times at $\beta$ = 0.75 and 2.4 times at 1.0. The 1.0 figure holds (2.37, with both diagnostics passed). The 0.75 figure does not: its effective sample size is 287, below the bar, so that 4.5 should not be relied on. Where importance sampling fails, the report relies on crude Monte Carlo: at $\beta$ = 0.5 and zero capex no breach in 200,000 antithetic paths, so the rule-of-three bound over 100,000 pairs puts the probability below 0.003%. Every breach probability in the results tables is a crude estimate.
 
-**(d) Other problems.** Zero-hit estimates first printed a [0, 0] interval, which claims certainty; they now carry the rule-of-three bound over pairs. Several pages of the integrated report have no text layer, so I rendered and read them as images.
+**(d) Other problems.** Selection first ran at zero capex, where deferral never triggers and the collar is free, so its "three best configurations" were identical policies; it now runs at guidance capex (section 6.4). Zero-hit estimates first printed a [0, 0] interval, which claims certainty; they now carry the rule-of-three bound over pairs. Several pages of the integrated report have no text layer, so they were rendered and read as images.
 
 ## 10. What I learned
 
@@ -308,9 +332,13 @@ The model itself needs:
 
 ## 12. Fit to INDENG 174 and IEOR
 
+*Table 11. Model components and the course material they draw on.*
+
 | Model component | Course material |
 |---|---|
 | Input modeling procedure: physics first, fit, tests and graphs, empirical fallback | Lecture 11, slide 17 |
+| GBM's physical basis: prices move by compounded multiplicative shocks, so they stay positive | Lecture 11, slide 24 |
+| Input modeling without data: outage rate from three historical events, plus a stress scenario | Lecture 12, slides 14 and 17 |
 | Dependence as an input; monthly versus annual correlation | Lecture 12, slide 21 |
 | Sample size and accuracy statements | Lecture 10, slide 22; Lecture 11, slide 6 |
 | Sensitivity and model risk | Lecture 12, slide 25; Lecture 13, slide 20 |
@@ -339,14 +367,28 @@ Page-level citations for every input are in `inputs/assumptions.csv`, and the li
 
 The full instructions are in `HOW_TO_RUN.md`. In short:
 
+Windows (PowerShell or Git Bash):
+
 ```
 git clone https://github.com/salmankoshy/maaden.git
 cd maaden
 git switch final
-python -m venv .venv
+py -3.13 -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/python scripts/run_all.py
+```
+
+macOS or Linux:
+
+```
+git clone https://github.com/salmankoshy/maaden.git
+cd maaden
+git switch final
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+.venv/bin/python scripts/run_all.py
 ```
 
 `run_all.py` rebuilds every result, table and figure from committed inputs with seed 42 and never downloads data. `run_all.py --full` also recomputes the heavy overnight items.
