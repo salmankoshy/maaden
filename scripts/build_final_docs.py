@@ -571,9 +571,8 @@ def main():
     c = json.loads((ROOT / "results" / "credit.json").read_text())
     (ROOT / "docs" / "final_report_generated.md").write_text(final_report(c), encoding="utf-8", newline="\n")
     (ROOT / "docs" / "credit_memo.md").write_text(credit_memo(c), encoding="utf-8", newline="\n")
-    script, _ = video_script(c)
-    (ROOT / "docs" / "video_script.md").write_text(script, encoding="utf-8", newline="\n")
-    print("wrote docs/final_report_generated.md, docs/credit_memo.md, docs/video_script.md")
+    # docs/video_script.md is a copy of slides/html/script_final.md and is no longer generated here.
+    print("wrote docs/final_report_generated.md, docs/credit_memo.md")
 
 
 if __name__ == "__main__":
